@@ -1,0 +1,775 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PandaMart: own the coastline, rent the police</title>
+<meta name="description" content="PandaMart is a phone app mod for a single-player crime game: vehicles, yachts, a cruise ship, homes, businesses, bribes and bodyguards. Satire, with real prices.">
+<meta name="theme-color" content="#0b0c0f">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Ccircle cx='20' cy='20' r='20' fill='%233fae6a'/%3E%3Ccircle cx='11' cy='12' r='5' fill='%230b0c0f'/%3E%3Ccircle cx='29' cy='12' r='5' fill='%230b0c0f'/%3E%3Ccircle cx='20' cy='22' r='12' fill='%23fff'/%3E%3Cellipse cx='15' cy='21' rx='3' ry='4' fill='%230b0c0f'/%3E%3Cellipse cx='25' cy='21' rx='3' ry='4' fill='%230b0c0f'/%3E%3Cellipse cx='20' cy='28' rx='2' ry='1.4' fill='%230b0c0f'/%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#0b0c0f; --panel:#17191e; --row:#2b2f38; --row-2:#22252c;
+  --text:#fff; --text-2:#b9bec8; --text-3:#80868f;
+  --accent:#3fae6a; --hair:rgba(255,255,255,.08);
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --serif:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,"Times New Roman",serif;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:17px/1.6 var(--sans)}
+img{display:block;max-width:100%;height:auto}
+a{color:var(--accent)}
+a:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.skip{position:absolute;left:-9999px;top:0}
+.skip:focus{left:16px;top:12px;z-index:30;background:var(--panel);padding:8px 12px;border-radius:8px}
+
+/* Top bar, laid out like the app's tab row */
+.tabs{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:20px;height:56px;padding:0 24px;background:var(--panel);border-bottom:1px solid var(--hair)}
+.mark{display:flex;align-items:center;gap:10px;color:var(--text);text-decoration:none;font-weight:500;white-space:nowrap}
+.mark svg{width:28px;height:28px;flex:none}
+.tabs ul{display:flex;gap:4px;margin:0;padding:0;list-style:none;overflow-x:auto;scrollbar-width:none}
+.tabs ul::-webkit-scrollbar{display:none}
+.tabs ul a{display:block;padding:7px 12px;border-radius:8px;color:var(--text-2);text-decoration:none;white-space:nowrap;font-size:15px}
+.tabs ul a:hover{background:var(--row);color:var(--text)}
+
+/* Hero */
+.hero{position:relative;background:#000}
+.hero > img{width:100%;max-height:calc(100vh - 56px);object-fit:cover}
+.hero-copy{position:absolute;left:24px;bottom:24px;width:min(540px,calc(100% - 48px));padding:28px 32px;background:rgba(11,12,15,.92);border:1px solid var(--hair);border-radius:16px}
+.hero-brand{display:flex;align-items:center;gap:14px;margin:0 0 6px;font:400 clamp(44px,6vw,76px)/1 var(--serif)}
+.hero-brand svg{width:.8em;height:.8em;flex:none}
+.slogan{margin:0 0 16px;font:400 clamp(24px,2.8vw,34px)/1.2 var(--serif);color:var(--text)}
+.hero-sub{margin:0 0 14px;color:var(--text-2)}
+.pictured{margin:0;font-size:14px;color:var(--text-3)}
+
+/* Sections */
+.wrap{max-width:1180px;margin:0 auto;padding:0 24px}
+main section,.fine{padding:96px 0;border-top:1px solid var(--hair);scroll-margin-top:56px}
+.kicker,.copy p.kicker{margin:0 0 12px;color:var(--accent);font-size:15px}
+h2{margin:0 0 32px;max-width:20ch;font:400 clamp(34px,5vw,62px)/1.08 var(--serif)}
+h3{margin:72px 0 24px;max-width:28ch;font:400 clamp(26px,3.2vw,38px)/1.15 var(--serif)}
+h4{margin:32px 0 10px;font:500 19px/1.3 var(--sans);color:var(--text)}
+.cols{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:56px;align-items:start}
+.copy p{margin:0 0 16px;max-width:62ch;color:var(--text-2)}
+.copy p.lede{color:var(--text);font-size:21px;line-height:1.45}
+.copy p.small{font-size:14px;color:var(--text-3)}
+.copy p.small b{font-weight:500;color:var(--text-2)}
+
+/* Price list, styled like the app's rows */
+.prices{background:var(--panel);border:1px solid var(--hair);border-radius:16px;padding:10px 12px 12px}
+.prices table{width:100%;border-collapse:separate;border-spacing:0 6px}
+.prices caption{caption-side:top;text-align:left;padding:8px 6px 4px;color:var(--text-3);font-size:14px}
+.prices th,.prices td{background:var(--row);padding:11px 14px;vertical-align:top;font-weight:400;font-size:16px;line-height:1.35}
+.prices th{text-align:left;border-radius:10px 0 0 10px}
+.prices td{text-align:right;white-space:nowrap;border-radius:0 10px 10px 0;font-variant-numeric:tabular-nums}
+.prices th span,.prices td span{display:block;margin-top:2px;color:var(--text-3);font-size:13px}
+.prices + .prices{margin-top:16px}
+.tablist{align-self:end}
+.tablist th a{color:var(--text);text-decoration:none}
+.tablist th a:hover{color:var(--accent)}
+.tablist td{color:var(--text-3)}
+
+/* Customer quotes */
+.quote{margin:40px 0 0;padding:2px 0 2px 20px;border-left:2px solid var(--accent)}
+.quote p{margin:0 0 8px;font:400 23px/1.35 var(--serif);color:var(--text)}
+.quote footer{font-size:15px;color:var(--text-3)}
+
+/* Galleries */
+.gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:28px 16px;margin:48px 0 0;padding:0;list-style:none}
+.gallery figure{margin:0}
+.gallery a.shot{display:block;overflow:hidden;background:#000;border:1px solid var(--hair);border-radius:12px}
+.gallery a.shot img{width:100%;aspect-ratio:16/9;object-fit:contain}
+.gallery a.shot:hover img{opacity:.85}
+.gallery figcaption,.banner figcaption{margin-top:10px;font-size:14px;line-height:1.45;color:var(--text-2)}
+.banner{margin:0 0 48px}
+.banner a.shot{display:block;overflow:hidden;border:1px solid var(--hair);border-radius:16px;background:#000}
+.banner img{width:100%}
+
+/* Cruise ship destinations */
+.places{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:20px 0 24px;padding:0;list-style:none}
+.places li{background:var(--row-2);border:1px solid var(--hair);border-radius:10px;padding:10px 14px;color:var(--text)}
+
+/* Bribes rate card */
+.rate td{font-size:18px}
+.prices th .stars{display:inline;margin:0 8px 0 0;color:var(--accent);font-size:16px}
+.copy .item{color:var(--text)}
+
+/* Fine print */
+.fine{background:var(--panel)}
+.fine h2{margin-bottom:8px}
+.fine .sub{margin:0 0 40px;color:var(--text-3)}
+.fine ol{margin:0;padding-left:22px;columns:2 340px;column-gap:56px;color:var(--text-2);font-size:15px}
+.fine li{margin:0 0 14px;break-inside:avoid}
+
+/* Out of character: plain and light, so nobody mistakes it for the advert */
+.about{background:#f3f4f6;color:#15181d;padding:80px 0;scroll-margin-top:56px}
+.about h2{max-width:none;margin:0 0 20px;font:500 30px/1.25 var(--sans);color:#15181d}
+.about h3{max-width:none;margin:36px 0 12px;font:500 21px/1.3 var(--sans);color:#15181d}
+.about p,.about li{max-width:72ch;color:#2b3038;font-size:17px}
+.about ul{padding-left:22px}
+.about li{margin:0 0 8px}
+.about a{color:#1b6b3d}
+.about .label{display:inline-block;margin:0 0 16px;padding:3px 10px;border:1px solid #c9cdd3;border-radius:8px;font-size:14px;color:#4a505a}
+.site-foot{padding:32px 0 48px;color:var(--text-3);font-size:14px}
+
+/* Picture viewer */
+#lb{width:100vw;height:100vh;max-width:none;max-height:none;margin:0;padding:60px 16px 20px;border:0;background:rgba(0,0,0,.95);color:var(--text)}
+#lb::backdrop{background:rgba(0,0,0,.7)}
+#lb figure{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;height:100%;margin:0}
+#lb img{width:auto;height:auto;max-width:100%;max-height:calc(100vh - 170px);object-fit:contain}
+#lb figcaption{max-width:900px;text-align:center;color:var(--text-2);font-size:15px}
+#lb button{position:absolute;padding:10px 14px;background:var(--row);color:var(--text);border:1px solid var(--hair);border-radius:10px;font:inherit;font-size:15px;cursor:pointer}
+#lb .lb-close{top:12px;right:12px}
+#lb .lb-prev{top:12px;left:12px}
+#lb .lb-next{top:12px;left:112px}
+
+@media (max-width:1000px){
+  .hero > img{max-height:none}
+  .hero-copy{position:static;width:auto;border:0;border-radius:0;padding:28px 24px 8px;background:var(--bg)}
+  .cols{grid-template-columns:1fr;gap:32px}
+}
+@media (max-width:600px){
+  body{font-size:16px}
+  .tabs{padding:0 12px;gap:12px}
+  .mark span{display:none}
+  .wrap{padding:0 16px}
+  .hero-copy{padding:24px 16px 4px}
+  main section,.fine{padding:64px 0}
+  h3{margin-top:56px}
+  .copy p.lede{font-size:19px}
+  .quote p{font-size:20px}
+  .about{padding:56px 0}
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#vehicles">Skip to the catalogue</a>
+
+<nav class="tabs" aria-label="Sections">
+  <a class="mark" href="#top" aria-label="PandaMart, back to the top">
+    <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="20" fill="#3fae6a"/><circle cx="11" cy="12" r="5" fill="#0b0c0f"/><circle cx="29" cy="12" r="5" fill="#0b0c0f"/><circle cx="20" cy="22" r="12" fill="#fff"/><ellipse cx="15" cy="21" rx="3" ry="4" fill="#0b0c0f"/><ellipse cx="25" cy="21" rx="3" ry="4" fill="#0b0c0f"/><ellipse cx="20" cy="28" rx="2" ry="1.4" fill="#0b0c0f"/></svg>
+    <span>PandaMart</span>
+  </a>
+  <ul>
+    <li><a href="#vehicles">Vehicles</a></li>
+    <li><a href="#cruise-ship">Cruise ship</a></li>
+    <li><a href="#homes">Homes</a></li>
+    <li><a href="#businesses">Businesses</a></li>
+    <li><a href="#drugs">Drugs</a></li>
+    <li><a href="#bribes">Bribes</a></li>
+    <li><a href="#guards">Guards</a></li>
+    <li><a href="#fine-print">Fine print</a></li>
+    <li><a href="#about">About this mod</a></li>
+  </ul>
+</nav>
+
+<header class="hero" id="top">
+  <img src="img/3g-cruise-ship-harbour-approach.jpg" srcset="img/3g-cruise-ship-harbour-approach-480.jpg 480w, img/3g-cruise-ship-harbour-approach.jpg 1280w" sizes="100vw" width="1280" height="720" fetchpriority="high" alt="A cruise ship entering the city harbour with the skyline behind. The money display at top right reads $974,478,357.">
+  <div class="hero-copy">
+    <h1 class="hero-brand"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="20" fill="#3fae6a"/><circle cx="11" cy="12" r="5" fill="#0b0c0f"/><circle cx="29" cy="12" r="5" fill="#0b0c0f"/><circle cx="20" cy="22" r="12" fill="#fff"/><ellipse cx="15" cy="21" rx="3" ry="4" fill="#0b0c0f"/><ellipse cx="25" cy="21" rx="3" ry="4" fill="#0b0c0f"/><ellipse cx="20" cy="28" rx="2" ry="1.4" fill="#0b0c0f"/></svg>PandaMart</h1>
+    <p class="slogan">Own the coastline. Rent the police.</p>
+    <p class="hero-sub">Cars, homes, businesses, staff, a 300 m cruise ship and five minutes of police indifference, from the phone in your pocket. The button says Buy.</p>
+    <p class="pictured">Pictured: a customer's cruise ship entering the city harbour. Top right: what he has left.</p>
+  </div>
+</header>
+
+<main>
+
+<section class="intro" aria-labelledby="intro-h">
+  <div class="wrap cols">
+    <div class="copy">
+      <p class="kicker">A message from PandaMart</p>
+      <h2 id="intro-h">Money is power. We sell the power by the item.</h2>
+      <p class="lede">Power is mostly logistics: who parks the car, who cooks, who stands at the door and who looks the other way. PandaMart takes care of the logistics. You take care of the money.</p>
+      <p>Everything is sold from one app on your phone, in six tabs, in this order: Vehicles, Homes, Businesses, Drugs, Bribes, Guards. We put the bribes after the drugs and before the guards. Customers tell us it feels natural.</p>
+      <p>Every item has a photo and a price. Items you already own say Owned. Cars say Buy another. We trust you to know the difference.</p>
+    </div>
+    <div class="prices tablist">
+      <table>
+        <caption>The six tabs</caption>
+        <tr><th scope="row"><a href="#vehicles">Vehicles</a> <span>cars, motorcycles, trucks, boats, helicopters, planes, two yachts and a cruise ship</span></th><td>1</td></tr>
+        <tr><th scope="row"><a href="#homes">Homes</a> <span>nine homes, garages, fixtures and house staff</span></th><td>2</td></tr>
+        <tr><th scope="row"><a href="#businesses">Businesses</a> <span>seven businesses and their upgrades</span></th><td>3</td></tr>
+        <tr><th scope="row"><a href="#drugs">Drugs</a> <span>five operations, once you own a business</span></th><td>4</td></tr>
+        <tr><th scope="row"><a href="#bribes">Bribes</a> <span>your wanted level, and the police's attention</span></th><td>5</td></tr>
+        <tr><th scope="row"><a href="#guards">Guards</a> <span>up to three bodyguards</span></th><td>6</td></tr>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- ============ Vehicles ============ -->
+<section id="vehicles" aria-labelledby="vehicles-h">
+  <div class="wrap">
+    <p class="kicker">Tab 1 of 6: Vehicles</p>
+    <h2 id="vehicles-h">If it moves, it is for sale.</h2>
+    <div class="cols">
+      <div class="copy">
+        <p class="lede">Cars, motorcycles, bicycles, trucks, vans, boats, helicopters and planes.</p>
+        <p>Choose one and press Buy. It parks in a free spot in one of your garages and shows in My Vehicles at once. The page for a $34,750 sports car opens its description with &ldquo;A car.&rdquo; At that price the car can speak for itself.</p>
+        <p>After you buy, the button changes to Buy another. Most customers take the hint.</p>
+        <p>Helicopters, planes and service vehicles cost $5,400 each, the price of one ordinary saloon. The game never sold them, so nobody had set a price. We picked one and stopped thinking about it.</p>
+        <p>If you cannot afford something, nothing is taken and PandaMart tells you exactly how much more you need. Customers find the exact figure motivating.</p>
+        <p class="small"><b>Fine print.</b> A switch on the first page sets every price to free. It is there for testing. We would prefer you did not find it.</p>
+      </div>
+      <div>
+        <div class="prices">
+          <table>
+            <caption>Price list: vehicles</caption>
+            <tr><th scope="row">Sports car <span>the green one in the pictures</span></th><td>$34,750</td></tr>
+            <tr><th scope="row">Any helicopter, plane or service vehicle</th><td>$5,400</td></tr>
+            <tr><th scope="row">Submersible</th><td>$5,250,000</td></tr>
+            <tr><th scope="row">Everything else</th><td>the game's price</td></tr>
+          </table>
+        </div>
+        <blockquote class="quote">
+          <p>&ldquo;I bought a helicopter for the price of a family saloon. I did not ask why. Asking is for people who pay full price.&rdquo;</p>
+          <footer>A customer, from the air</footer>
+        </blockquote>
+      </div>
+    </div>
+
+    <ul class="gallery" aria-label="Pictures: buying a vehicle">
+      <li><figure><a class="shot" href="img/01-phone-app-categories-top.jpg" data-w="1280" data-h="720"><img src="img/01-phone-app-categories-top-480.jpg" width="480" height="270" loading="lazy" decoding="async" alt="The PandaMart app open on a phone, listing cars, motorcycles, trucks, boats, helicopters, planes and garages."></a><figcaption>The app on the phone: everything for sale, sorted by how it moves. An earlier version of the first page.</figcaption></figure></li>
+      <li><figure><a class="shot" href="img/03-phone-app-car-list.jpg" data-w="1280" data-h="720"><img src="img/03-phone-app-car-list-480.jpg" width="480" height="270" loading="lazy" decoding="async" alt="The Cars list in the app with names and prices."></a><figcaption>The Cars list, with names and prices. Sort by price is available. Sort by need is not.</figcaption></figure></li>
+      <li><figure><a class="shot" href="img/10-vehicles-car-page-with-photo.jpg" data-w="1280" data-h="720"><img src="img/10-vehicles-car-page-with-photo-480.jpg" width="480" height="270" loading="lazy" decoding="async" alt="A green sports car's page in the app with its photo and a Buy button at $34,750."></a><figcaption>A sports car's page. The description begins &ldquo;A car.&rdquo; At $34,750, the car does the talking.</figcaption></figure></li>
+      <li><figure><a class="shot" href="img/11-vehicles-car-bought.jpg" data-w="1280" data-h="720"><img src="img/11-vehicles-car-bought-480.jpg" width="480" height="270" loading="lazy" decoding="async" alt="The same car page after buying, with a lower balance and a Buy another button."></a><figcaption>After the purchase: the balance is lower and the button reads Buy another.</figcaption></figure></li>
+    </ul>
+
+    <h3>Two yachts. The cheaper one is for people who are careful with money.</h3>
+    <div class="cols">
+      <div class="copy">
+        <p class="lede">One is 28 m long and costs $7,500,000. The other costs $6,000,000. Both are in Boats.</p>
+        <p>To use one, open My Vehicles, select the yacht and press Request. It goes to open water by the Dalton Island marina, or off the Keys if that is nearer. You wait on the jetty while it settles. Then you are put aboard, gently, like expensive luggage.</p>
+        <p>Crew are sold on the yacht's page: a deckhand, a bartender and a steward. They are aboard whenever you are near. Stand beside the bartender and hold Y: you have a drink and your health fills up. It is the healthiest thing on the boat.</p>
+        <p>The deck page sells sunbeds, a dining table and a lounge table.</p>
+        <p class="small"><b>Fine print.</b> Crew stand at their posts. They do not walk or sit, and you walk through the furniture. Bodyguards do not come aboard. They wait ashore.</p>
+      </div>
+      <div>
+        <div class="prices">
+          <table>
+            <caption>Price list: yachts</caption>
+            <tr><th scope="row">Yacht, 28 m</th><td>$7,500,000</td></tr>
+            <tr><th scope="row">Yacht, the economical one</th><td>$6,000,000</td></tr>
+            <tr><th scope="row">Deckhand</th><td>$40,000</td></tr>
+            <tr><th scope="row">Steward</th><td>$50,000</td></tr>
+            <tr><th scope="row">Bartender</th><td>$60,000</td></tr>
+            <tr><th scope="row">Sunbeds</th><td>$30,000</td></tr>
+            <tr><th scope="row">Dining table</th><td>$20,000</td></tr>
+            <tr><th scope="row">Lounge table</th><td>$15,000</td></tr>
+          </table>
+        </div>
+        <blockquote class="quote">
+          <p>&ldquo;The bartender has not moved all week. Neither have I.&rdquo;</p>
+          <footer>A customer in a floral shirt</footer>
+        </blockquote>
+      </div>
+    </div>
+
+    <ul class="gallery" aria-label="Pictures: yachts">
+      <li><figure><a class="shot" href="img/12-vehicles-yacht-page-with-photo.jpg" data-w="1280" data-h="720"><img src="img/12-vehicles-yacht-page-with-photo-480.jpg" width="480" height="270" loading="lazy" decoding="async" alt="The 28 m yacht's page in the app with its photo, description and a Buy button at $7,500,000."></a><figcaption>The 28 m yacht's page. $7,500,000, crew sold separately.</figcaption></figure></li>
+      <li><figure><a class="shot" href="img/14-vehicles-request-from-my-vehicles.jpg" data-w="1280" data-h="720"><img src="img/14-vehicles-request-from-my-vehicles-480.jpg" width="480" height="270" loading="lazy" decoding="async" alt="The game's My Vehicles app on the phone, showing the yacht's Request button and the delivery fee."></a><figcaption>The game's own My Vehicles app, calling the yacht round. Delivery is extra. It always is.</figcaption></figure></li>
+      <li><figure><a class="shot" href="img/15-vehicles-yacht-delivered-to-jetty.jpg" data-w="1280" data-h="720"><img src="img/15-vehicles-yacht-delivered-to-jetty-480.jpg" width="480" height="270" loading="lazy" decoding="async" alt="The yacht arriving at a jetty, with a message that it is at the Dalton Island jetties."></a><figcaption>The yacht arriving at the Dalton Island jetties. You wait on the jetty while it settles.</figcaption></figure></li>
+      <li><figure><a class="shot" href="img/20-yacht-from-above-at-berth.jpg" data-w="1280" data-h="720"><img src="img/20-yacht-from-above-at-berth-480.jpg" width="480" height="270" loading="lazy" decoding="async" alt="The yacht seen from above at its berth, with sun beds and a table on deck."></a><figcaption>From above, at its berth. The sun beds and the table were bought on the deck page.</figcaption></figure></li>
+      <li><figure><a class="shot" href="img/21-yacht-bow-sun-deck.jpg" data-w="1280" data-h="720"><img src="img/21-yacht-bow-sun-deck-480.jpg" width="480" height="270" loading="lazy" decoding="async" alt="The yacht's bow sun deck with a deckhand standing forward."></a><figcaption>The bow sun deck and the deckhand, standing forward. He will stand there until you leave.</figcaption></figure></li>
+      <li><figure><a class="shot" href="img/22-yacht-crew-aft-deck.jpg" data-w="1280" data-h="720"><img src="img/22-yacht-crew-aft-deck-480.jpg" width="480" height="270" loading="lazy" decoding="async" alt="The bartender and the steward on the yacht's aft deck by the dining table."></a><figcaption>The bartender and the steward on the aft deck, by the dining table.</figcaption></figure></li>
+      <li><figure><a class="shot" href="img/23-yacht-stern-with-name.jpg" data-w="1280" data-h="720"><img src="img/23-yacht-stern-with-name-480.jpg" width="480" height="270" loading="lazy" decoding="async" alt="The yacht's stern with its painted name, at the marina."></a><figcaption>The stern, with its painted name, at the marina.</figcaption></figure></li>
+      <li><figure><a class="shot" href="img/26-yacht-under-way.jpg" data-w="1280" data-h="720"><img src="img/26-yacht-under-way-480.jpg" width="480" height="270" loading="lazy" decoding="async" alt="The yacht under way at sea with the city skyline behind and an incoming call on screen."></a><figcaption>Under way, the city behind. The phone is ringing. It can wait.</figcaption></figure></li>
+      <li><figure><a class="shot" href="img/27-yacht-drink.jpg" data-w="1280" data-h="720"><img src="img/27-yacht-drink-480.jpg" width="480" height="270" loading="lazy" decoding="async" alt="Inside the yacht, with the message: You had a drink. Health restored."></a><figcaption>&ldquo;You had a drink. Health restored.&rdquo; The bartender is not a doctor. It works anyway.</figcaption></figure></li>
+    </ul>
+  </div>
+</section>
+
+<!-- ============ Cruise ship ============ -->
+<section id="cruise-ship" aria-labelledby="cruise-h">
+  <div class="wrap">
+    <p class="kicker">Tab 1 of 6: Vehicles, then Boats</p>
+    <h2 id="cruise-h">A 300 m cruise ship. Passenger list: you.</h2>
+
+    <figure class="banner"><a class="shot" href="img/3i-cruise-ship-off-the-keys.jpg" data-w="1280" data-h="720"><img src="img/3i-cruise-ship-off-the-keys.jpg" srcset="img/3i-cruise-ship-off-the-keys-480.jpg 480w, img/3i-cruise-ship-off-the-keys.jpg 1280w" sizes="(max-width:1180px) 100vw, 1132px" width="1280" height="720" loading="lazy" decoding="async" alt="The cruise ship arrived off the Keys, seen from off the ship, with islands and beaches behind."></a><figcaption>Off the Keys. The captain chose the route. You chose the Keys.</figcaption></figure>
+
+    <div class="cols">
+      <div class="copy">
+        <p class="lede">$15,000,000. The captain is included. Other passengers are not.</p>
+        <p>Buy it in Boats and it waits for you in open water south of Fisher Island. Press Go aboard and you are standing on the top deck. The captain is beside the helm. He has been beside the helm since the payment cleared.</p>
+
+        <h4>Tell the captain where to go</h4>
+        <p>Open the ship's page and choose a place under Sail to. He sails there at 12 m/s and steers round shallow water. If he cannot get through, he stops and says so. Money cannot buy deeper water. We asked.</p>
+        <ul class="places" aria-label="Places the captain sails to">
+          <li>South of Fisher Island</li>
+          <li>East of Fisher Island</li>
+          <li>The open sea</li>
+          <li>Off Dalton Island</li>
+          <li>Off the Keys</li>
+          <li>The city harbour</li>
+        </ul>
+        <p>Choose the same place again to skip to the arrival. For the city harbour he takes her to deep water off the east shore, and a harbour pilot brings her in to the basin beside the docked cruise ship. The last stretch is a short fade. Nobody needs to watch a 300 m ship park.</p>
+        <p>Prefer to drive? Hold Y at the helm. The camera moves far behind, the one place a 300 m ship looks small. Press Y to stop.</p>
+
+        <h4>Below decks</h4>
+        <p>A few steps from the helm, hold Y to go below. There is a cabin corridor, the deck 4 lift lobby, the sun deck with its bar, the pool deck and a helipad on the bow. Hold Y at each lift to go on. The last lift brings you back up to your own top deck. The ship keeps sailing while you are downstairs.</p>
+        <p>The pool has water you can step into. We mention this because the cabin doors do not open.</p>
+        <p>Below decks you are walking the game's own cruise ship, moored at the port, so every window shows the port, wherever you have sailed. Think of it as a view you already own.</p>
+
+        <h4>Sold on the ship's page</h4>
+        <p><span class="item">Owner's terrace, $1,500,000.</span> A king-size bed, a minibar, a hot tub, two sunbeds and a sofa under parasols, on the sun deck. Sleep in the bed and the game saves. The steward in the cabin corridor takes you up. The terrace is private. Privacy is most of what the $1,500,000 buys.</p>
+        <p><span class="item">Sun deck gym, $100,000.</span> A treadmill, a bench press and kettlebells. Hold Y to Work out: 45 minutes pass and your stamina refills. The first Work out each in-game day also raises your stamina by 2 points, for good. The machines show their own prompts and do nothing. They are there to be seen near.</p>
+        <p><span class="item">Crew, $750,000.</span> A bartender (a drink), a steward, a receptionist (a coffee) and a housekeeper (a meal). They stand at their posts all day. For $750,000, so would you.</p>
+        <p>To leave, stand beside the captain and hold Y, or press Go ashore in PandaMart. You are put ashore at the Dalton Island jetties. The ship waits where you left it.</p>
+        <p class="small"><b>Fine print.</b> PandaMart cruise ships are moved by a hidden speedboat. When you take the helm, the game shows that boat's name. Under way, a wide band of foam surrounds the hull. You can walk on the ship only when it is stopped. Your top deck is the only deck that is strictly yours; the rest is borrowed from the port. Going aboard from far away can take about 10 seconds.</p>
+      </div>
+      <div>
+        <div class="prices">
+          <table>
+            <caption>Price list: cruise ship</caption>
+            <tr><th scope="row">Cruise ship <span>300 m, waits south of Fisher Island</span></th><td>$15,000,000</td></tr>
+            <tr><th scope="row">Captain</th><td>included</td></tr>
+            <tr><th scope="row">Owner's terrace</th><td>$1,500,000</td></tr>
+            <tr><th scope="row">Crew <span>bartender, steward, receptionist, housekeeper</span></th><td>$750,000</td></tr>
+            <tr><th scope="row">Sun deck gym</th><td>$100,000</td></tr>
+          </table>
+        </div>
+        <blockquote class="quote">
+          <p>&ldquo;I said the Keys. He sailed to the Keys. He did not offer an opinion. I have never felt so understood.&rdquo;</p>
+          <footer>A customer, at sea</footer>
+        </blockquote>
+      </div>
+    </div>
+
+    <ul class="gallery" aria-label="Pictures: the cruise ship">
+      <li><figure><a class="shot" href="img/16-vehicles-cruise-ship-page.jpg" data-w="1280" data-h="720"><img src="img/16-vehicles-cruise-ship-page-480.jpg" width="480" height="270" loading="lazy" decoding="async" alt="The cruise ship's page in the app: a 300 m ship with a captain, Buy at $15,000,000."></a><figcaption>The cruise ship's page: 300 m, a captain, $15,000,000.</figcaption></figure></li>
+      <li><figure><a class="shot" href="img/31-cruise-ship-under-way.jpg" data-w="1280" data-h="720"><img src="img/31-cruise-ship-under-way-480.jpg" width="480" height="270" loading="lazy" decoding="async" alt="The cruise ship under way, seen from behind with its wake."></a><figcaption>Under way, from behind. The wide band of foam comes with the ship.</figcaption></figure></li>
+      <li><figure><a class="shot" href="img/3h-cruise-ship-captain-at-the-helm.jpg" data-w="1280" data-h="720"><img src="img/3h-cruise-ship-captain-at-the-helm-480.jpg" width="480" height="270" loading="lazy" decoding="async" alt="The captain in uniform beside the helm on the cruise ship's top deck, at sea by day."></a><figcaption>The captain beside the helm, at sea by day.</figcaption></figure></li>
+      <li><figure><a class="shot" href="img/30-cruise-ship-top-deck-helm-prompt.jpg" data-w="1280" data-h="720"><img src="img/30-cruise-ship-top-deck-helm-prompt-480.jpg" width="480" height="270" loading="lazy" decoding="async" alt="The player on the cruise ship's top deck with the Take the Helm prompt. The money display reads close to a billion."></a><figcaption>The top deck and the Take the Helm prompt. The figure top right is not a typo.</figcaption></figure></li>
+      <li><figure><a class="shot" href="img/3e-cruise-ship-captain-and-go-ashore.jpg" data-w="1280" data-h="720"><img src="img/3e-cruise-ship-captain-and-go-ashore-480.jpg" width="480" height="270" loading="lazy" decoding="async" alt="The captain beside the player on the top deck, with the Go Ashore prompt."></a><figcaption>The captain, and the Go Ashore prompt. Hold Y and you are on the Dalton Island jetties.</figcaption></figure></li>
+      <li><figure><a class="shot" href="img/3f-cruise-ship-captain-on-pool-deck.jpg" data-w="1280" data-h="720"><img src="img/3f-cruise-ship-captain-on-pool-deck-480.jpg" width="480" height="270" loading="lazy" decoding="async" alt="The captain in uniform beside the player on the pool deck, a causeway behind."></a><figcaption>The captain on the pool deck, a causeway behind.</figcaption></figure></li>
+      <li><figure><a class="shot" href="img/3k-cruise-ship-harbour-beside-the-docked-ship.jpg" data-w="1280" data-h="720"><img src="img/3k-cruise-ship-harbour-beside-the-docked-ship-480.jpg" width="480" height="270" loading="lazy" decoding="async" alt="The captain and the player on deck in the city harbour, the game's docked cruise ship and the skyline behind."></a><figcaption>In the city harbour, beside the game's own docked cruise ship. Below decks, you walk that one.</figcaption></figure></li>
+      <li><figure><a class="shot" href="img/32-cruise-ship-docked-at-port.jpg" data-w="1280" data-h="720"><img src="img/32-cruise-ship-docked-at-port-480.jpg" width="480" height="270" loading="lazy" decoding="async" alt="The game's own cruise ship docked at the port quay, seen from the air."></a><figcaption>The game's own cruise ship, moored at the port. Below decks is this ship, which is why the windows show the port.</figcaption></figure></li>
+      <li><figure><a class="shot" href="img/35-cruise-ship-cabin-corridor.jpg" data-w="1280" data-h="720"><img src="img/35-cruise-ship-cabin-corridor-480.jpg" width="480" height="270" loading="lazy" decoding="async" alt="The cabin corridor below decks with blue carpet and cabin doors."></a><figcaption>The cabin corridor. The doors do not open. The carpet is very nice.</figcaption></figure></li>
+      <li><figure><a class="shot" href="img/3n-cruise-ship-receptionist-on-deck-4.jpg" data-w="1280" data-h="720"><img src="img/3n-cruise-ship-receptionist-on-deck-4-480.jpg" width="480" height="270" loading="lazy" decoding="async" alt="The receptionist in a formal uniform by the deck 4 lift, with the Lift prompt."></a><figcaption>The receptionist by the deck 4 lift. She serves coffee. Part of the $750,000 crew.</figcaption></figure></li>
+      <li><figure><a class="shot" href="img/3o-cruise-ship-bartender-from-the-lift.jpg" data-w="1280" data-h="720"><img src="img/3o-cruise-ship-bartender-from-the-lift-480.jpg" width="480" height="270" loading="lazy" decoding="async" alt="The bartender behind the sun deck bar, seen from the lift."></a><figcaption>The sun deck bar and its bartender, seen from the lift.</figcaption></figure></li>
+      <li><figure><a class="shot" href="img/38-cruise-ship-terrace-bed-and-hot-tub.jpg" data-w="1280" data-h="720"><img src="img/38-cruise-ship-terrace-bed-and-hot-tub-480.jpg" width="480" height="270" loading="lazy" decoding="async" alt="The owner's terrace with a bed under a parasol and a hot tub."></a><figcaption>The owner's terrace: a bed under a parasol and a hot tub. $1,500,000, privacy included.</figcaption></figure></li>
+      <li><figure><a class="shot" href="img/39-cruise-ship-terrace-at-night.jpg" data-w="1280" data-h="720"><img src="img/39-cruise-ship-terrace-at-night-480.jpg" width="480" height="270" loading="lazy" decoding="async" alt="The terrace and sun beds at night, seen from above."></a><figcaption>The terrace at night, from above.</figcaption></figure></li>
+      <li><figure><a class="shot" href="img/3a-cruise-ship-terrace-slept.jpg" data-w="1280" data-h="720"><img src="img/3a-cruise-ship-terrace-slept-480.jpg" width="480" height="270" loading="lazy" decoding="async" alt="The player on the terrace after sleeping, with the message: You slept 8 hours."></a><figcaption>&ldquo;You slept 8 hours.&rdquo; In the open air, on a $1,500,000 bed. The game saved.</figcaption></figure></li>
+      <li><figure><a class="shot" href="img/3b-cruise-ship-gym-bench-press.jpg" data-w="1280" data-h="720"><img src="img/3b-cruise-ship-gym-bench-press-480.jpg" width="480" height="270" loading="lazy" decoding="async" alt="The sun deck gym with a treadmill, a kettlebell and the Bench Press prompt."></a><figcaption>The sun deck gym. The game offers Bench Press here and nothing happens. Use Work out.</figcaption></figure></li>
+      <li><figure><a class="shot" href="img/3l-cruise-ship-pool-deck.jpg" data-w="1280" data-h="720"><img src="img/3l-cruise-ship-pool-deck-480.jpg" width="480" height="270" loading="lazy" decoding="async" alt="The docked ship's pool deck with the pool, loungers and railings."></a><figcaption>The pool deck, a lift stop. The water is real enough to step into.</figcaption></figure></li>
+      <li><figure><a class="shot" href="img/3m-cruise-ship-helipad.jpg" data-w="1280" data-h="720"><img src="img/3m-cruise-ship-helipad-480.jpg" width="480" height="270" loading="lazy" decoding="async" alt="The helipad on the docked ship's bow, with a helicopter and the city behind."></a><figcaption>The helipad on the bow, with a helicopter and the city behind.</figcaption></figure></li>
+    </ul>
+  </div>
+</section>
+
+<!-- ============ Homes ============ -->
+<section id="homes" aria-labelledby="homes-h">
+  <div class="wrap">
+    <p class="kicker">Tab 2 of 6: Homes</p>
+    <h2 id="homes-h">Nine homes. Each comes with a bed. Everything else is extra.</h2>
+    <div class="cols">
+      <div class="copy">
+        <p class="lede">From a trailer in the Keys to a penthouse with columns. Every home has a front door on a real building and a furnished inside.</p>
+        <p>Walk to the door, hold Y, and you are home. Hold Y inside to come back out.</p>
+        <p>The bed is included. Hold Y at it to sleep: 8 hours pass and the game saves. You wake up exactly as successful as you went to bed.</p>
+        <p>Everything else is on the home's Customize page, and it is in place at once if you are inside. A fridge: hold Y to eat, 15 minutes pass and your health fills up. Kettlebells, 35 lb and 53 lb, for the game's own swings. In the condo the kettlebells and the treadmill share one corner, so buying one takes the other out. Even here, floor space is finite.</p>
+        <p>Make a home your main home and it gets a stash. Hold Y at the stash spot to put money in or take it out. The pile on the floor grows with the amount, so you can check your net worth from the sofa. Stashed money is not in the bank. The bank has limits. The rug does not.</p>
+      </div>
+      <div>
+        <div class="prices">
+          <table>
+            <caption>Price list: fixtures, by home</caption>
+            <tr><th scope="row">Bed</th><td>included</td></tr>
+            <tr><th scope="row">Fridge</th><td>$1,200 to $2,500</td></tr>
+            <tr><th scope="row">Kettlebell</th><td>$900 to $1,500</td></tr>
+            <tr><th scope="row">Treadmill</th><td>$3,500 to $6,000</td></tr>
+          </table>
+        </div>
+        <blockquote class="quote">
+          <p>&ldquo;I bought the condo for the view. I stayed for the cook.&rdquo;</p>
+          <footer>Name withheld on legal advice</footer>
+        </blockquote>
+      </div>
+    </div>
+
+    <ul class="gallery" aria-label="Pictures: homes">
+      <li><figure><a class="shot" href="img/09-phone-app-home-page.jpg" data-w="512" data-h="1024"><img src="img/09-phone-app-home-page-480.jpg" width="240" height="480" loading="lazy" decoding="async" alt="Key Lento House's page in the app, marked Owned, with a fridge and a kettlebell for sale."></a><figcaption>Key Lento House in the app: Owned, with a fridge and a kettlebell on offer.</figcaption></figure></li>
+      <li><figure><a class="shot" href="img/08-phone-app-customize-home.jpg" data-w="512" data-h="1024"><img src="img/08-phone-app-customize-home-480.jpg" width="240" height="480" loading="lazy" decoding="async" alt="A home's Customize page with a fridge at $1,800 and a kettlebell at $1,200."></a><figcaption>A home's Customize page: a fridge at $1,800, a kettlebell at $1,200.</figcaption></figure></li>
+      <li><figure><a class="shot" href="img/0b-phone-app-condo-customize.jpg" data-w="512" data-h="1024"><img src="img/0b-phone-app-condo-customize-480.jpg" width="240" height="480" loading="lazy" decoding="async" alt="The condo's Customize page offering a treadmill and a TV, with the kettlebells installed."></a><figcaption>The condo's Customize page. The treadmill would take the kettlebells' corner.</figcaption></figure></li>
+      <li><figure><a class="shot" href="img/40-homes-condo-living-room.jpg" data-w="1280" data-h="720"><img src="img/40-homes-condo-living-room-480.jpg" width="480" height="270" loading="lazy" decoding="async" alt="The condo's living room with a rug, a palm and the Leave prompt."></a><figcaption>The condo's living room on arrival: rug, palm, the way out.</figcaption></figure></li>
+      <li><figure><a class="shot" href="img/45-homes-penthouse-living-area.jpg" data-w="1280" data-h="720"><img src="img/45-homes-penthouse-living-area-480.jpg" width="480" height="270" loading="lazy" decoding="async" alt="The penthouse's main room with columns, a dining table and a sea view."></a><figcaption>The penthouse: columns, a dining table and the sea.</figcaption></figure></li>
+      <li><figure><a class="shot" href="img/46-homes-penthouse-bed.jpg" data-w="1280" data-h="720"><img src="img/46-homes-penthouse-bed-480.jpg" width="480" height="270" loading="lazy" decoding="async" alt="The penthouse bed and sofa area with the Leave prompt."></a><figcaption>The penthouse bed. Sleep in it and the game saves.</figcaption></figure></li>
+      <li><figure><a class="shot" href="img/4a-homes-motel-suite-bed.jpg" data-w="1280" data-h="720"><img src="img/4a-homes-motel-suite-bed-480.jpg" width="480" height="270" loading="lazy" decoding="async" alt="The motel suite's bed with lamps and a patterned cover."></a><figcaption>The motel suite. Room service is $5,000, once.</figcaption></figure></li>
+      <li><figure><a class="shot" href="img/4b-homes-key-lento-house-bathroom.jpg" data-w="1280" data-h="720"><img src="img/4b-homes-key-lento-house-bathroom-480.jpg" width="480" height="270" loading="lazy" decoding="async" alt="Key Lento House's bathroom with the Freshen Up prompt at the sink."></a><figcaption>Key Lento House's bathroom, with Freshen Up at the sink.</figcaption></figure></li>
+      <li><figure><a class="shot" href="img/44-homes-condo-wardrobe-and-gym-corner.jpg" data-w="1280" data-h="720"><img src="img/44-homes-condo-wardrobe-and-gym-corner-480.jpg" width="480" height="270" loading="lazy" decoding="async" alt="A corner of a home with a clothes rail, a weight bench, kettlebells and a desk."></a><figcaption>A corner with a clothes rail, a weight bench, kettlebells and a desk.</figcaption></figure></li>
+      <li><figure><a class="shot" href="img/42-homes-condo-stashed-message.jpg" data-w="1280" data-h="720"><img src="img/42-homes-condo-stashed-message-480.jpg" width="480" height="270" loading="lazy" decoding="async" alt="In the condo, the message: $5,000 stashed. Stash: $1,005,000."></a><figcaption>&ldquo;$5,000 stashed. Stash: $1,005,000.&rdquo; None of it in the bank.</figcaption></figure></li>
+      <li><figure><a class="shot" href="img/43-homes-condo-stash-money-pile.jpg" data-w="1280" data-h="720"><img src="img/43-homes-condo-stash-money-pile-480.jpg" width="480" height="270" loading="lazy" decoding="async" alt="A pile of cash on the condo rug with the Take $100,000 prompt."></a><figcaption>The stash on the rug, with the Take $100,000 prompt. The pile grows with the amount.</figcaption></figure></li>
+    </ul>
+
+    <h3>Garages, with options.</h3>
+    <div class="cols">
+      <div class="copy">
+        <p class="lede">Buy a garage and the game treats it as yours: a map blip, a door that opens, a place to park.</p>
+        <p>Domestic Timbers Garage and 7th Avenue Garage have a Customize page. The steel shelf clears the boxes and loose toolboxes from its corner. Where they go is not your concern. The tool cabinet comes with a socket set, a tool board with hand tools and a trolley jack. The garage poster is free. We are not monsters.</p>
+        <p>A few garages have no name in the game. PandaMart lists them by number. They have not complained.</p>
+      </div>
+      <div>
+        <div class="prices">
+          <table>
+            <caption>Price list: garages</caption>
+            <tr><th scope="row">Domestic Timbers Garage</th><td>$5,700</td></tr>
+            <tr><th scope="row">Steel shelf</th><td>$800</td></tr>
+            <tr><th scope="row">Bench vice and grinder</th><td>$900</td></tr>
+            <tr><th scope="row">Tool cabinet</th><td>$1,200</td></tr>
+            <tr><th scope="row">Garage poster</th><td>free</td></tr>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <ul class="gallery" aria-label="Pictures: garages">
+      <li><figure><a class="shot" href="img/50-garages-phone-garage-page.jpg" data-w="1280" data-h="720"><img src="img/50-garages-phone-garage-page-480.jpg" width="480" height="270" loading="lazy" decoding="async" alt="Domestic Timbers Garage's page in the app, marked Owned, with parked vehicles and a Customize row."></a><figcaption>Domestic Timbers Garage in the app: Owned, what is parked there, and Customize.</figcaption></figure></li>
+      <li><figure><a class="shot" href="img/51-garages-customize-packs.jpg" data-w="1280" data-h="720"><img src="img/51-garages-customize-packs-480.jpg" width="480" height="270" loading="lazy" decoding="async" alt="The garage's Customize page offering a steel shelf, a tool cabinet and board, and a bench vice and grinder."></a><figcaption>The garage's Customize page: a steel shelf, a tool cabinet, a bench vice and grinder.</figcaption></figure></li>
+      <li><figure><a class="shot" href="img/54-garages-door-and-car.jpg" data-w="1280" data-h="720"><img src="img/54-garages-door-and-car-480.jpg" width="480" height="270" loading="lazy" decoding="async" alt="The player at the roller door of 7th Avenue Garage with the Enter prompt and a car inside."></a><figcaption>At the roller door of 7th Avenue Garage, a car inside.</figcaption></figure></li>
+      <li><figure><a class="shot" href="img/55-garages-seventh-avenue-interior.jpg" data-w="1280" data-h="720"><img src="img/55-garages-seventh-avenue-interior-480.jpg" width="480" height="270" loading="lazy" decoding="async" alt="Inside 7th Avenue Garage with shelving, boxes, a cabinet and a parked car."></a><figcaption>Inside 7th Avenue Garage: shelving, boxes, a cabinet and a parked car.</figcaption></figure></li>
+      <li><figure><a class="shot" href="img/57-garages-domestic-timbers-workbench.jpg" data-w="1280" data-h="720"><img src="img/57-garages-domestic-timbers-workbench-480.jpg" width="480" height="270" loading="lazy" decoding="async" alt="The player in Domestic Timbers Garage beside the workbench, vice and wall hooks."></a><figcaption>Domestic Timbers Garage: the workbench and the vice.</figcaption></figure></li>
+    </ul>
+
+    <h3>House staff. Paid once, never again.</h3>
+    <div class="cols">
+      <div class="copy">
+        <p class="lede">Hire staff on a home's Customize page. The fee is taken once. There is no wage.</p>
+        <p>They stand at their place whenever you are home. Every home but the trailer can take a housekeeper. Stand beside her and hold Y: she gives you a meal, 15 minutes pass and your health fills up. The two motel rooms offer room service instead.</p>
+        <p>Only the condo can take a cook. No other kitchen had the room. With a cook in the house, the housekeeper stops serving meals and tidies up. She says &ldquo;The rooms are tidy.&rdquo; Nothing in the rooms changes. You are paying for the sentence.</p>
+        <p>The trailer has no staff. There is no free floor for one. We measured.</p>
+        <p class="small"><b>Fine print.</b> Staff stand at their place. They do not walk, sit or follow you. Hold Y within about 1.4 m of them, or the home may offer you something else instead.</p>
+      </div>
+      <div>
+        <div class="prices">
+          <table>
+            <caption>Price list: house staff</caption>
+            <tr><th scope="row">Housekeeper <span>Key Lento House, Bayside Apartment, Watson Bay House</span></th><td>$20,000</td></tr>
+            <tr><th scope="row">Housekeeper <span>the condo, the beach house</span></th><td>$30,000</td></tr>
+            <tr><th scope="row">Housekeeper <span>the penthouse</span></th><td>$40,000</td></tr>
+            <tr><th scope="row">Room service <span>the two motel rooms</span></th><td>$5,000</td></tr>
+            <tr><th scope="row">Cook <span>the condo</span></th><td>$30,000</td></tr>
+            <tr><th scope="row">Wage</th><td>none</td></tr>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <ul class="gallery" aria-label="Pictures: house staff">
+      <li><figure><a class="shot" href="img/90-house-staff-penthouse-housekeeper-tidy-up.jpg" data-w="1280" data-h="720"><img src="img/90-house-staff-penthouse-housekeeper-tidy-up-480.jpg" width="480" height="270" loading="lazy" decoding="async" alt="A housekeeper beside the player with the Tidy Up prompt."></a><figcaption>A housekeeper and the Tidy Up prompt. The rooms will be declared tidy.</figcaption></figure></li>
+      <li><figure><a class="shot" href="img/93-house-staff-housekeeper-standing.jpg" data-w="1280" data-h="720"><img src="img/93-house-staff-housekeeper-standing-480.jpg" width="480" height="270" loading="lazy" decoding="async" alt="A housekeeper standing in a wood-panelled room, facing the player."></a><figcaption>A housekeeper at her place. She is there whenever you are.</figcaption></figure></li>
+      <li><figure><a class="shot" href="img/94-house-staff-beach-house-housekeeper.jpg" data-w="1280" data-h="720"><img src="img/94-house-staff-beach-house-housekeeper-480.jpg" width="480" height="270" loading="lazy" decoding="async" alt="A housekeeper in the beach house living room by the door and a surfboard."></a><figcaption>The beach house housekeeper, by the door and the surfboard.</figcaption></figure></li>
+      <li><figure><a class="shot" href="img/95-house-staff-beach-house-meal-prompt.jpg" data-w="1280" data-h="720"><img src="img/95-house-staff-beach-house-meal-prompt-480.jpg" width="480" height="270" loading="lazy" decoding="async" alt="The beach house kitchen with the Have a Meal prompt."></a><figcaption>The beach house kitchen, and Have a Meal. 15 minutes pass and your health fills up.</figcaption></figure></li>
+    </ul>
+  </div>
+</section>
+
+<!-- ============ Businesses ============ -->
+<section id="businesses" aria-labelledby="biz-h">
+  <div class="wrap">
+    <p class="kicker">Tab 3 of 6: Businesses</p>
+    <h2 id="biz-h">Seven businesses. They make money while you are somewhere nicer.</h2>
+    <div class="cols">
+      <div class="copy">
+        <p class="lede">Each business earns money every in-game day and keeps up to two days of it, waiting for you.</p>
+        <p>Walk up and the prompt tells you how much is waiting. Hold Y to collect it. That is the whole job.</p>
+        <p>Every business has an Upgrades page with three upgrades. Two raise the daily takings by a quarter each; the second needs the first. The night safe keeps four days of takings instead of two, for owners who travel.</p>
+        <p>The strip club's street door stays shut. As its owner you hold Y at the door and walk in at any hour. Its takings wait inside, by the pool tables. On its page you can make it private, so other customers stay out while you are inside. A whole club to yourself is the most expensive way yet found to be alone.</p>
+        <p>When the game's bank accounts are full, the money waits at the business until there is room. It has nowhere else to be.</p>
+      </div>
+      <div>
+        <div class="prices">
+          <table>
+            <caption>Price list: businesses, and what each earns a day</caption>
+            <tr><th scope="row">Coffee shop <span>$900 a day</span></th><td>$25,000</td></tr>
+            <tr><th scope="row">Car wash <span>$1,800 a day</span></th><td>$60,000</td></tr>
+            <tr><th scope="row">Waterside bar <span>$3,600 a day</span></th><td>$120,000</td></tr>
+            <tr><th scope="row">The Rusty Anchor <span>$6,500 a day</span></th><td>$250,000</td></tr>
+            <tr><th scope="row">Auto customs shop <span>$11,000 a day</span></th><td>$450,000</td></tr>
+            <tr><th scope="row">The Vault <span>$16,500 a day</span></th><td>$750,000</td></tr>
+            <tr><th scope="row">Strip club <span>$19,800 a day</span></th><td>$900,000</td></tr>
+            <tr><th scope="row">Night safe <span>the coffee shop's</span></th><td>$1,800</td></tr>
+          </table>
+        </div>
+        <blockquote class="quote">
+          <p>&ldquo;I own a coffee shop. I do not drink coffee. That is not what the coffee shop is for.&rdquo;</p>
+          <footer>A customer in a floral shirt</footer>
+        </blockquote>
+      </div>
+    </div>
+
+    <ul class="gallery" aria-label="Pictures: businesses">
+      <li><figure><a class="shot" href="img/60-businesses-business-page.jpg" data-w="1280" data-h="720"><img src="img/60-businesses-business-page-480.jpg" width="480" height="270" loading="lazy" decoding="async" alt="An owned coffee shop's page in the app with takings waiting and an Upgrades row."></a><figcaption>A coffee shop in the app: Owned, takings waiting, Upgrades.</figcaption></figure></li>
+      <li><figure><a class="shot" href="img/61-businesses-collect-takings.jpg" data-w="1280" data-h="720"><img src="img/61-businesses-collect-takings-480.jpg" width="480" height="270" loading="lazy" decoding="async" alt="On the street outside a coffee shop at night, with the Collect Takings prompt and a message to collect $220."></a><figcaption>Outside the coffee shop at night: collect $220. Somebody else made the coffee.</figcaption></figure></li>
+      <li><figure><a class="shot" href="img/65-business-upgrades-coffee-shop.jpg" data-w="1280" data-h="720"><img src="img/65-business-upgrades-coffee-shop-480.jpg" width="480" height="270" loading="lazy" decoding="async" alt="A coffee shop's Upgrades page offering a night safe for $1,800, with two upgrades installed."></a><figcaption>The coffee shop's Upgrades: a night safe for $1,800, the other two installed.</figcaption></figure></li>
+      <li><figure><a class="shot" href="img/66-business-upgrades-car-wash.jpg" data-w="1280" data-h="720"><img src="img/66-business-upgrades-car-wash-480.jpg" width="480" height="270" loading="lazy" decoding="async" alt="A car wash's Upgrades page offering a second wash bay and a night safe."></a><figcaption>A car wash's Upgrades: a second wash bay and a night safe.</figcaption></figure></li>
+      <li><figure><a class="shot" href="img/67-business-upgrades-bar.jpg" data-w="1280" data-h="720"><img src="img/67-business-upgrades-bar-480.jpg" width="480" height="270" loading="lazy" decoding="async" alt="A waterside bar's Upgrades page offering terrace seating and a night safe, held on a jetty."></a><figcaption>A waterside bar's Upgrades, checked from a jetty: terrace seating and a night safe.</figcaption></figure></li>
+      <li><figure><a class="shot" href="img/62-businesses-delights-cabaret-pool-room.jpg" data-w="1280" data-h="720"><img src="img/62-businesses-delights-cabaret-pool-room-480.jpg" width="480" height="270" loading="lazy" decoding="async" alt="Inside the strip club: a pool table, the bar, neon lights and screens."></a><figcaption>Inside the strip club. Its takings wait here, by the pool tables.</figcaption></figure></li>
+      <li><figure><a class="shot" href="img/63-businesses-delights-cabaret-neon-sign.jpg" data-w="1280" data-h="720"><img src="img/63-businesses-delights-cabaret-neon-sign-480.jpg" width="480" height="270" loading="lazy" decoding="async" alt="The strip club's neon sign, bar and tables from inside."></a><figcaption>The strip club's neon sign, bar and tables. Make it private and they are all yours.</figcaption></figure></li>
+    </ul>
+  </div>
+</section>
+
+<!-- ============ Drugs ============ -->
+<section id="drugs" aria-labelledby="drugs-h">
+  <div class="wrap">
+    <p class="kicker">Tab 4 of 6: Drugs</p>
+    <h2 id="drugs-h">Five operations. Sold only to established business owners.</h2>
+    <div class="cols">
+      <div class="copy">
+        <p class="lede">The Drugs tab stays empty until you own a business. It says &ldquo;Buy a business first.&rdquo; We have standards, and the standard is a coffee shop.</p>
+        <p>Buy an operation, then buy supplies on its page. It makes stock while the supplies last. When you arrive, the stock is lying there in a pile, the way product is.</p>
+        <p>The first time, hold Y to take a Stash Bag. Then pick the product up one piece at a time, as anywhere else in the game. The trailer makes pills. The warehouse makes half bricks of cocaine. The lab makes bags of ecstasy. The pile shows up to 50 at a time, and more come out until the stock is gone.</p>
+        <p>Take the bag to a buyer on the map and hold Y. A sale takes everything you carry. The bag values a pill at $790. Buyers pay about $335. That gap is called the market.</p>
+        <p>You can also sell at the operation, for less. Convenience has a price, and we set it.</p>
+        <p>Each operation has an Upgrades page: a bulk supplier (supplies cost a fifth less), premium product (buyers pay a tenth more) and a bigger stockroom (a quarter more stock and supplies).</p>
+        <p class="small"><b>Fine print.</b> If you die or are cuffed, you lose the product you carry. PandaMart does not insure product. The pictures show pills and kilos; the other products were not available for photography.</p>
+      </div>
+      <div>
+        <div class="prices">
+          <table>
+            <caption>Price list: operations</caption>
+            <tr><th scope="row">Trailer <span>pills</span></th><td>$150,000</td></tr>
+            <tr><th scope="row">Weed grow</th><td>$350,000</td></tr>
+            <tr><th scope="row">Warehouse <span>half bricks of cocaine</span></th><td>$750,000</td></tr>
+            <tr><th scope="row">Lab <span>bags of ecstasy</span></th><td>$1,200,000</td></tr>
+            <tr><th scope="row">Fishing dock</th><td>$2,000,000</td></tr>
+          </table>
+        </div>
+        <blockquote class="quote">
+          <p>&ldquo;The bag said $790 a pill. The buyer said $335. I respect a man who knows his market.&rdquo;</p>
+          <footer>A customer, on the move</footer>
+        </blockquote>
+      </div>
+    </div>
+
+    <ul class="gallery" aria-label="Pictures: drug operations">
+      <li><figure><a class="shot" href="img/06-phone-app-empire-list.jpg" data-w="1280" data-h="720"><img src="img/06-phone-app-empire-list-480.jpg" width="480" height="270" loading="lazy" decoding="async" alt="The list of drug operations in the app, with prices from $150,000 to $2,000,000, above a Summary row."></a><figcaption>The operations list: from $150,000 for the trailer to $2,000,000 for the dock.</figcaption></figure></li>
+      <li><figure><a class="shot" href="img/07-phone-app-empire-summary.jpg" data-w="512" data-h="1024"><img src="img/07-phone-app-empire-summary-480.jpg" width="240" height="480" loading="lazy" decoding="async" alt="The empire summary page: operations owned, stock value, load, money owed and earned."></a><figcaption>The summary: operations owned, stock value, what you carry, what you are owed.</figcaption></figure></li>
+      <li><figure><a class="shot" href="img/70-drugs-operation-page.jpg" data-w="1280" data-h="720"><img src="img/70-drugs-operation-page-480.jpg" width="480" height="270" loading="lazy" decoding="async" alt="An operation's page with supplies, stock and rows for supplies, equipment, staff and security."></a><figcaption>An operation's page: supplies, stock, equipment, staff, security.</figcaption></figure></li>
+      <li><figure><a class="shot" href="img/68-business-upgrades-operation.jpg" data-w="1280" data-h="720"><img src="img/68-business-upgrades-operation-480.jpg" width="480" height="270" loading="lazy" decoding="async" alt="An operation's Upgrades page with bulk supplier, premium product and bigger stockroom installed."></a><figcaption>An operation's Upgrades, all three installed.</figcaption></figure></li>
+      <li><figure><a class="shot" href="img/73-drugs-stash-bag-message.jpg" data-w="1280" data-h="720"><img src="img/73-drugs-stash-bag-message-480.jpg" width="480" height="270" loading="lazy" decoding="async" alt="The player at the trailer with the message: You got a Stash Bag. Pick up the pills from the pile."></a><figcaption>&ldquo;You got a Stash Bag.&rdquo; The pile is waiting.</figcaption></figure></li>
+      <li><figure><a class="shot" href="img/72-drugs-pickup-pile-pills.jpg" data-w="1280" data-h="720"><img src="img/72-drugs-pickup-pile-pills-480.jpg" width="480" height="270" loading="lazy" decoding="async" alt="A pile of pill packets on the ground seen from above, with the message to pick up the pills from the pile."></a><figcaption>The pile, from above. It is exactly what it looks like.</figcaption></figure></li>
+      <li><figure><a class="shot" href="img/74-drugs-kilo-pile-warehouse.jpg" data-w="1280" data-h="720"><img src="img/74-drugs-kilo-pile-warehouse-480.jpg" width="480" height="270" loading="lazy" decoding="async" alt="A pile of kilo bricks on the warehouse floor with the prompt to pick up the kilos."></a><figcaption>Kilo bricks on the warehouse floor. Pick them up one at a time.</figcaption></figure></li>
+      <li><figure><a class="shot" href="img/76-drugs-pills-loaded.jpg" data-w="1280" data-h="720"><img src="img/76-drugs-pills-loaded-480.jpg" width="480" height="270" loading="lazy" decoding="async" alt="Night at the trailer, with the message that 40 pills were loaded."></a><figcaption>Forty pills loaded at the trailer.</figcaption></figure></li>
+      <li><figure><a class="shot" href="img/77-drugs-pills-sold.jpg" data-w="1280" data-h="720"><img src="img/77-drugs-pills-sold-480.jpg" width="480" height="270" loading="lazy" decoding="async" alt="The player at a pawn shop counter with the message: Sold 40 pills to the Pawn Stash buyer for $13,393."></a><figcaption>Forty pills sold at a pawn shop counter for $13,393. A sign above the counter says all sales are final.</figcaption></figure></li>
+    </ul>
+  </div>
+</section>
+
+<!-- ============ Bribes ============ -->
+<section id="bribes" aria-labelledby="bribes-h">
+  <div class="wrap">
+    <p class="kicker">Tab 5 of 6: Bribes</p>
+    <h2 id="bribes-h">The law, priced by the star.</h2>
+    <div class="cols">
+      <div class="copy">
+        <p class="lede">Two arrangements with the police, paid for on your phone.</p>
+        <h4>Clear wanted level</h4>
+        <p>Your wanted level is gone at once. One star costs $5,000, and each star more doubles it. Five stars is $80,000. Justice scales.</p>
+        <p>If you are not wanted, the page says so and takes nothing. We do not charge for innocence. There is no market for it.</p>
+        <h4>Police look away</h4>
+        <p>$25,000. For 5 minutes the police ignore you and you cannot become wanted. A notice says &ldquo;The police will look away for 5 minutes.&rdquo; when it starts and &ldquo;The police are watching again.&rdquo; when it ends. The page counts down the time left, so you can plan.</p>
+        <p>You must clear your wanted level before you can buy the look-away. Even corruption has a queue.</p>
+        <p>Bribes are not offered during a mission. Some jobs you still have to do yourself.</p>
+        <p>Coming: Clear the road. Terms are being agreed with the relevant people.</p>
+        <p class="small"><b>Fine print.</b> The look-away ends when you load a save. It is not saved. Nothing about this arrangement is written down, and that is the service. No pictures yet: some transactions are best not photographed.</p>
+      </div>
+      <div>
+        <div class="prices rate">
+          <table>
+            <caption>Rate card: clear wanted level</caption>
+            <tr><th scope="row"><span class="stars" aria-hidden="true">&#9733;</span> 1 star</th><td>$5,000</td></tr>
+            <tr><th scope="row"><span class="stars" aria-hidden="true">&#9733;&#9733;</span> 2 stars</th><td>$10,000</td></tr>
+            <tr><th scope="row"><span class="stars" aria-hidden="true">&#9733;&#9733;&#9733;</span> 3 stars</th><td>$20,000</td></tr>
+            <tr><th scope="row"><span class="stars" aria-hidden="true">&#9733;&#9733;&#9733;&#9733;</span> 4 stars</th><td>$40,000</td></tr>
+            <tr><th scope="row"><span class="stars" aria-hidden="true">&#9733;&#9733;&#9733;&#9733;&#9733;</span> 5 stars</th><td>$80,000</td></tr>
+          </table>
+        </div>
+        <div class="prices rate">
+          <table>
+            <caption>Rate card: police look away</caption>
+            <tr><th scope="row">5 minutes <span>not while wanted, not during a mission</span></th><td>$25,000</td></tr>
+          </table>
+        </div>
+        <blockquote class="quote">
+          <p>&ldquo;For five minutes I was above the law. Then they were watching again.&rdquo;</p>
+          <footer>A customer, briefly</footer>
+        </blockquote>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ Guards ============ -->
+<section id="guards" aria-labelledby="guards-h">
+  <div class="wrap">
+    <p class="kicker">Tab 6 of 6: Guards</p>
+    <h2 id="guards-h">Loyalty, billed at midnight.</h2>
+    <div class="cols">
+      <div class="copy">
+        <p class="lede">Up to three bodyguards who follow you, ride in your car and fight anyone who attacks you.</p>
+        <p>Choose a tier and press Hire. The fee is taken and he walks over to you. They follow you on foot, get into your car with you and get out when you do. Their weapons stay put away until someone attacks you. Then they draw and fight.</p>
+        <p>They never start a fight and they do not raise your wanted level. In this respect they behave better than their employer.</p>
+        <p>Wages leave your bank at midnight, in-game. If you cannot pay, the guard with the highest wage leaves. He has other offers.</p>
+        <p>Wait here keeps them where they are. Follow me brings them back. Dismiss lets one go, and no money comes back. A guard who is killed is gone. PandaMart will sell you another.</p>
+        <p>They wait outside your homes, garages and businesses, and ashore while you are on the water. When you come out, they are with you again within a few seconds.</p>
+        <p class="small"><b>Fine print.</b> Three guards at most. None of them wear body armour, because the game does not keep it on them; the contractor has more health instead. A guard who cannot reach your car within about 15 seconds is put in his seat anyway. Punctuality is enforced.</p>
+      </div>
+      <div>
+        <div class="prices">
+          <table>
+            <caption>Price list: bodyguards</caption>
+            <tr><th scope="row">Doorman <span>with a pistol; then $250 a day</span></th><td>$5,000</td></tr>
+            <tr><th scope="row">Security detail <span>then $750 a day</span></th><td>$20,000</td></tr>
+            <tr><th scope="row">Private contractor <span>then $2,500 a day</span></th><td>$75,000</td></tr>
+            <tr><th scope="row">All three <span>then $3,500 a day</span></th><td>$100,000</td></tr>
+          </table>
+        </div>
+        <blockquote class="quote">
+          <p>&ldquo;He has never asked where we are going. At $250 a day, he never will.&rdquo;</p>
+          <footer>A customer, with company</footer>
+        </blockquote>
+      </div>
+    </div>
+
+    <ul class="gallery" aria-label="Pictures: bodyguards">
+      <li><figure><a class="shot" href="img/80-bodyguards-phone-list.jpg" data-w="1280" data-h="720"><img src="img/80-bodyguards-phone-list-480.jpg" width="480" height="270" loading="lazy" decoding="async" alt="The Bodyguards list in the app: doorman $5,000, security detail $20,000, private contractor $75,000."></a><figcaption>The Bodyguards list: $5,000, $20,000 and $75,000, plus wages.</figcaption></figure></li>
+      <li><figure><a class="shot" href="img/81-bodyguards-phone-doorman-page.jpg" data-w="1280" data-h="720"><img src="img/81-bodyguards-phone-doorman-page-480.jpg" width="480" height="270" loading="lazy" decoding="async" alt="The doorman's page in the app with his description, a pistol and the Hire a doorman button at $5,000."></a><figcaption>The doorman's page: a pistol, $250 a day, Hire.</figcaption></figure></li>
+      <li><figure><a class="shot" href="img/84-bodyguards-hired-security-detail.jpg" data-w="1280" data-h="720"><img src="img/84-bodyguards-hired-security-detail-480.jpg" width="480" height="270" loading="lazy" decoding="async" alt="The message over the phone: Hired a security detail for $20,000. He comes to you now."></a><figcaption>&ldquo;Hired a security detail for $20,000. He comes to you now.&rdquo;</figcaption></figure></li>
+      <li><figure><a class="shot" href="img/83-bodyguards-wait-here.jpg" data-w="1280" data-h="720"><img src="img/83-bodyguards-wait-here-480.jpg" width="480" height="270" loading="lazy" decoding="async" alt="After Wait here, the message Your bodyguards wait here, and the button now reads Follow me."></a><figcaption>&ldquo;Your bodyguards wait here.&rdquo; The button now says Follow me.</figcaption></figure></li>
+      <li><figure><a class="shot" href="img/85-bodyguards-doorman.jpg" data-w="1280" data-h="720"><img src="img/85-bodyguards-doorman-480.jpg" width="480" height="270" loading="lazy" decoding="async" alt="The hired doorman standing beside the player on the street."></a><figcaption>The doorman, $250 a day.</figcaption></figure></li>
+      <li><figure><a class="shot" href="img/86-bodyguards-two-guards.jpg" data-w="1280" data-h="720"><img src="img/86-bodyguards-two-guards-480.jpg" width="480" height="270" loading="lazy" decoding="async" alt="Two guards, in a suit and in a black shirt, beside the player's car."></a><figcaption>Two guards by your car.</figcaption></figure></li>
+      <li><figure><a class="shot" href="img/87-bodyguards-all-three-tiers.jpg" data-w="1280" data-h="720"><img src="img/87-bodyguards-all-three-tiers-480.jpg" width="480" height="270" loading="lazy" decoding="async" alt="The player with all three bodyguard tiers: doorman, security detail and contractor."></a><figcaption>All three tiers: $100,000 up front and $3,500 a day.</figcaption></figure></li>
+      <li><figure><a class="shot" href="img/88-bodyguards-fight.jpg" data-w="1280" data-h="720"><img src="img/88-bodyguards-fight-480.jpg" width="480" height="270" loading="lazy" decoding="async" alt="The bodyguards with weapons drawn in a fight, the player's health bar at the top."></a><figcaption>Weapons drawn. They did not start it.</figcaption></figure></li>
+      <li><figure><a class="shot" href="img/8a-bodyguards-getting-in-car.jpg" data-w="1280" data-h="720"><img src="img/8a-bodyguards-getting-in-car-480.jpg" width="480" height="270" loading="lazy" decoding="async" alt="A bodyguard getting into the player's car."></a><figcaption>Getting in. He gets out when you do.</figcaption></figure></li>
+    </ul>
+  </div>
+</section>
+
+</main>
+
+<!-- ============ The fine print (still in character) ============ -->
+<section id="fine-print" class="fine" aria-labelledby="fine-h">
+  <div class="wrap">
+    <p class="kicker">Terms of sale</p>
+    <h2 id="fine-h">The fine print</h2>
+    <p class="sub">Read in full by nobody.</p>
+    <ol>
+      <li>PandaMart sells to anyone with the money. If you do not have enough, nothing is taken and you are told the exact amount you are short.</li>
+      <li>All fees are final. A dismissed bodyguard leaves with his fee. No money comes back.</li>
+      <li>House staff are paid once. There is no wage. Our lawyers call this a one-time arrangement, and they bill us monthly.</li>
+      <li>Your businesses, operations, stash, fixtures, staff, guards, yacht crew and cruise ship are recorded in a file kept beside your saves. Copy it with your saves. If you do not, they are gone, and PandaMart will not remember you either.</li>
+      <li>Cars, garages, homes and money live in the game's own save and stay without PandaMart. Guards and staff do not. They come back when PandaMart does.</li>
+      <li>The game's bank accounts have limits: $400,000 in one, $85,000 in the other and $20,000 in the wallet. Money that does not fit waits at the business. Stashed money is not in the bank at all.</li>
+      <li>A wanted level forced on you during a look-away is cleared at once. A crime committed in front of the police during a look-away has not been tested. We advise against volunteering.</li>
+      <li>Staff and crew stand where they are placed. They do not walk, sit or follow you.</li>
+      <li>The cruise ship may show another vessel's name when you take the helm. This is between us and the vessel.</li>
+      <li>Product you carry is lost if you die or are cuffed. If a load puts your Stash Bag in your car's trunk, PandaMart brings it back to you within 20 seconds. Some loyalty can be bought.</li>
+      <li>Some long names are cut short in the lists. The item's own page shows the whole name. Wealth deserves the full title.</li>
+      <li>PandaMart is not responsible for what you do with the vehicles, the product, the guards or the five minutes.</li>
+      <li>These terms may change whenever a richer customer asks.</li>
+    </ol>
+  </div>
+</section>
+
+<!-- ============ Out of character ============ -->
+<section id="about" class="about" aria-labelledby="about-h">
+  <div class="wrap">
+    <p class="label">Out of character</p>
+    <h2 id="about-h">What this actually is</h2>
+    <p>Everything above is satire, written in the voice of a made-up company. This section is plain fact.</p>
+    <p>PandaMart is a free, fan-made mod for the single-player story mode of the game shown in the pictures. It runs offline, in story mode only. It has no online or multiplayer features.</p>
+    <!-- Owner: the game's name is left out on purpose (trademarks). Add it here if you want it named. -->
+    <p>It is not affiliated with, endorsed by or connected to the game's publisher or developer. The mod contains no files taken from the game. Its catalogue photos are screenshots. You need your own copy of the game.</p>
+    <p>The pictures are screenshots of the mod running, taken during automated test runs. Some show an earlier version of the app, whose first page was a list of categories; it now has six tabs. The prices and features above are taken from the mod's own readme and notes.</p>
+
+    <h3>What works</h3>
+    <ul>
+      <li>Vehicles of every kind, bought on the phone and parked in a free spot in one of your garages.</li>
+      <li>Two yachts, delivered from My Vehicles, with crew and deck furniture.</li>
+      <li>A cruise ship with a captain who sails to six places, a walk below decks, and an owner's terrace, a gym and crew to buy.</li>
+      <li>Nine homes with a bed that sleeps and saves, a fridge, kettlebells, a stash and house staff.</li>
+      <li>Options for two garages.</li>
+      <li>Seven businesses with daily takings and upgrades, including a strip club you can make private.</li>
+      <li>Five drug operations with product piles to pick up and buyers to sell to.</li>
+      <li>Bribes: clear your wanted level, or have the police look away for 5 minutes.</li>
+      <li>Up to three bodyguards with daily wages.</li>
+    </ul>
+
+    <h3>Known limits</h3>
+    <ul>
+      <li>The mod keeps its own save file beside your saves. Copy it with them. If you do not, your businesses, operations, stash and fixtures are lost.</li>
+      <li>Crew and staff stand at their posts. They do not walk or sit. You can walk through deck furniture.</li>
+      <li>You can walk on the cruise ship only when it is stopped. Below decks is the game's own ship moored at the port, so its windows show the port. The cabin doors do not open. The last stretch into the harbour is a short fade.</li>
+      <li>On the cruise ship the game's own exercise prompts show but do not start; use Work out. In homes, each kind of exercise starts once per load of a save.</li>
+      <li>Bodyguards: three at most, with no body armour. They wait outside interiors, and ashore while you are on the water.</li>
+      <li>The game's bank accounts have limits. Money they cannot take waits at the business.</li>
+      <li>The police look-away ends when you load a save.</li>
+      <li>Not tested: the cheaper yacht and the lounge table (never bought in a test), playing as the second playable character, entering a home while wanted or in a mission, and an arrest with drugs on you. Only automated test runs have played the mod.</li>
+    </ul>
+
+    <h3>Install</h3>
+    <p>The install instructions are in the README that comes with the mod.</p>
+    <!-- Owner: licence goes here. -->
+    <!-- Owner: download link goes here. -->
+  </div>
+</section>
+
+<footer class="site-foot">
+  <div class="wrap">
+    <p>PandaMart is a fictional company in a fan-made game mod. Nothing on this page is an offer to sell anything.</p>
+  </div>
+</footer>
+
+<dialog id="lb" aria-label="Picture viewer">
+  <figure>
+    <img id="lb-img" alt="">
+    <figcaption id="lb-cap"></figcaption>
+  </figure>
+  <button type="button" class="lb-prev">Previous</button>
+  <button type="button" class="lb-next">Next</button>
+  <button type="button" class="lb-close">Close</button>
+</dialog>
+
+<script>
+(function () {
+  var d = document.getElementById('lb');
+  if (!d || typeof d.showModal !== 'function') return; // without dialog support the links open the picture itself
+  var img = document.getElementById('lb-img');
+  var cap = document.getElementById('lb-cap');
+  var fig = d.querySelector('figure');
+  var links = Array.prototype.slice.call(document.querySelectorAll('a.shot'));
+  var at = 0;
+  function show(n) {
+    at = (n + links.length) % links.length;
+    var a = links[at], thumb = a.querySelector('img'), fc = a.parentNode.querySelector('figcaption');
+    img.src = a.href;
+    img.width = +a.getAttribute('data-w');
+    img.height = +a.getAttribute('data-h');
+    img.alt = thumb ? thumb.alt : '';
+    cap.textContent = fc ? fc.textContent : '';
+  }
+  links.forEach(function (a, n) {
+    a.addEventListener('click', function (e) {
+      if (e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;
+      e.preventDefault();
+      show(n);
+      d.showModal();
+    });
+  });
+  d.querySelector('.lb-prev').addEventListener('click', function () { show(at - 1); });
+  d.querySelector('.lb-next').addEventListener('click', function () { show(at + 1); });
+  d.querySelector('.lb-close').addEventListener('click', function () { d.close(); });
+  d.addEventListener('click', function (e) { if (e.target === d || e.target === fig) d.close(); });
+  d.addEventListener('keydown', function (e) {
+    if (e.key === 'ArrowLeft') show(at - 1);
+    else if (e.key === 'ArrowRight') show(at + 1);
+  });
+  d.addEventListener('close', function () { img.removeAttribute('src'); });
+})();
+</script>
+</body>
+</html>
