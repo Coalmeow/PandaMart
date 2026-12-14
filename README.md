@@ -7,26 +7,23 @@ Showcase: https://leering.github.io/PandaMart/
 
 ## Download
 
+PandaMart is a DLL for stock [VODKA](https://github.com/skuza-oss/vodka) v0.7.0 with Native mods enabled.
+
 1. Press the green **Code** button on this page, then **Download ZIP**.
-2. Unpack it and take the folder `PandaMart-for-VODKA`.
-3. Follow `README.txt` in that folder.
+2. Unpack it and take the folder `PandaMartDLL`.
+3. Close the game. Copy the `mods` folder from `PandaMartDLL` beside `vodka.exe` and let the two `mods` folders merge.
+4. Follow `PandaMartDLL/README.txt`.
 
-You need your own copy of the game. No game files are included. NVIDIA DLSS is not included.
+You need your own copy of the game and your own VODKA installation. No game files, VODKA files or NVIDIA files are included. The DLL does not change driver settings.
 
-This build is VODKA v0.7.0 by skuza with PandaMart built in. Like VODKA, it writes the NVIDIA driver settings for the game at each start; `README.txt` says how to undo that.
+The earlier ready-to-run edition (VODKA with PandaMart built in) is no longer offered. Do not load the DLL into that older program: the mod would run twice. `README.txt` says how saves carry over.
 
-## Drop-in DLL for stock VODKA
-
-`PandaMartDLL` is PandaMart as a plugin for an unchanged VODKA v0.7.0 with Native mods enabled. Copy its `mods` folder beside `vodka.exe` and follow `PandaMartDLL/README.txt`. Its source is `PandaMartDLL/source.zip` (commit 547b594). It does not change driver settings. It is a local test build: use a separate VODKA installation from the ready-to-run edition above, and back up your saves first.
-
-## What was tested
-
-One game run through the package's own launcher on one PC (RTX 5080, Xbox controller): the phone opened with its photos, a house was bought for the exact price, the game saved and closed cleanly. Other PCs, keyboard and mouse, and PlayStation controllers are untested.
+This is a test build for VODKA v0.7.0 and game build 1794606036. Back up your saves and configuration first.
 
 ## Source and licences
 
-`source/` is the complete source of the exact build in `PandaMart-for-VODKA` (commit 3a8edab), with build scripts and shader sources.
+`PandaMartDLL/source.zip` is the complete source of the DLL (commit 547b594), with build scripts and shader sources.
 
 - PandaMart's own files: MIT, Copyright (c) 2026 Leering. Do what you like with them; keep the credit.
-- VODKA, larp and VIctory: GPL-3.0-or-later. The program as a whole is covered by the GPL.
-- Full list and credits: `PandaMart-for-VODKA/NOTICE.txt`.
+- VODKA, larp and VIctory: GPL-3.0-or-later. The combined work is covered by the GPL.
+- Full list and credits: `PandaMartDLL/NOTICE.txt`.
