@@ -26,11 +26,9 @@ If you previously added `PHONEMOD_WINDOW` to `phonemod.ini`, remove that line to
 
 ## If VISE reports `game ui phone: unavailable`
 
-Save `vise.log` and `phonemod.log` from the same launch before restarting. The message describes VISE's phone features. Check whether PandaMart opens with **Y** on the phone home screen.
+Keep the PandaMart icon enabled. Save `vise.log` and `phonemod.log` from the same launch before restarting. The warning describes VISE's phone features. It can appear even after removing standalone ViceHook.
 
-If the log says `cleared=0 text=0`, close the game and try adding `LARP_SHOP_PHONE_GRIDAPP=0` to `mods/phonemod.ini` beside the DLL. Create the file if needed. This hides PandaMart's icon. **Y** still works with PandaMart alone. The two mods also share other phone functions, so this test may leave the conflict in place. Remove the line to restore the icon.
-
-If PandaMart still fails to open, test with only PandaMart enabled in stock VODKA. Include both logs and your mod versions when reporting a conflict.
+If PandaMart's icon is missing or won't open, close the game and test with PandaMart as the only enabled mod in stock VODKA. Check that you can select the icon and open the app. If it works alone, include both logs from the failed launch and your mod versions when reporting the conflict.
 
 ## Vehicle fixes included from v2
 
