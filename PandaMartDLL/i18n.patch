@@ -1,7 +1,200 @@
-diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/apps/larp/Cargo.toml /home/user/pm-merge/apps/larp/Cargo.toml
---- a/apps/larp/Cargo.toml	2026-12-14 23:38:29.000000000 +0800
-+++ b/apps/larp/Cargo.toml	2026-12-14 23:59:04.220065000 +0800
-@@ -16,6 +16,7 @@
+diff --git a/Cargo.lock b/Cargo.lock
+index 44a3efa..c763c39 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -222,6 +222,7 @@ dependencies = [
+  "larp-game",
+  "larp-gpu",
+  "larp-hle",
++ "larp-i18n",
+  "larp-loader",
+  "larp-pe",
+  "larp-shader",
+@@ -277,6 +278,7 @@ dependencies = [
+  "blake3",
+  "cc",
+  "larp-formats",
++ "larp-i18n",
+  "larp-pipeline",
+  "larp-shader",
+  "larp-tracy",
+@@ -297,6 +299,7 @@ dependencies = [
+  "larp-formats",
+  "larp-game",
+  "larp-gpu",
++ "larp-i18n",
+  "larp-loader",
+  "larp-opus",
+  "larp-pe",
+@@ -308,6 +311,10 @@ dependencies = [
+  "zlib-rs",
+ ]
+ 
++[[package]]
++name = "larp-i18n"
++version = "0.1.0"
++
+ [[package]]
+ name = "larp-loader"
+ version = "0.1.0"
+@@ -499,6 +506,7 @@ name = "phonemod"
+ version = "0.1.0"
+ dependencies = [
+  "larp-core",
++ "larp-i18n",
+  "modsig",
+  "phonemod-gpu",
+  "phonemod-hle",
+@@ -512,6 +520,7 @@ dependencies = [
+ name = "phonemod-gpu"
+ version = "0.1.0"
+ dependencies = [
++ "larp-i18n",
+  "windows",
+  "zlib-rs",
+ ]
+@@ -520,6 +529,7 @@ dependencies = [
+ name = "phonemod-hle"
+ version = "0.1.0"
+ dependencies = [
++ "larp-i18n",
+  "modsig",
+  "phonemod-gpu",
+  "tracing",
+diff --git a/Cargo.toml b/Cargo.toml
+index 61d133a..88418bb 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -24,6 +24,7 @@ larp-tracy = { path = "crates/larp-tracy" }
+ larp-ultrawide = { path = "crates/larp-ultrawide" }
+ larp-deflate = { path = "crates/larp-deflate" }
+ larp-opus = { path = "crates/larp-opus" }
++larp-i18n = { path = "crates/larp-i18n" }
+ 
+ # External crates
+ anyhow = "1.0.104"
+diff --git a/I18N.md b/I18N.md
+new file mode 100644
+index 0000000..9f6e088
+--- /dev/null
++++ b/I18N.md
+@@ -0,0 +1,111 @@
++# PandaMart in the player's language
++
++PandaMart's phone app, its HUD prompts, its notices and its DLL panel draw every
++line from one catalog: `crates/larp-i18n/lang/<tag>.tsv`. A line that has no row
++for the player's language shows in English, so a partly translated catalog is
++safe to ship.
++
++The catalog covers the thirteen locales the launcher offers for the game — the
++same list `launcher/src-tauri/src/config.rs` keeps in `SUPPORTED_GAME_LANGUAGES`:
++
++    en-US  fr-FR  de-DE  it-IT  es-ES  es-MX  pt-BR  pt-PT  ru-RU  pl-PL  ko-KR  zh-CN  zh-TW
++
++## Which language is used
++
++`crates/larp-i18n/src/lib.rs` picks, first match first:
++
++1. `LARP_PANDAMART_LANG` — a tag (`de-DE`), for trying a line without changing the system locale.
++2. `LARP_GAME_LANGUAGE` — the override larp already reads in `kernel.rs`.
++3. The Windows user locale (`GetUserDefaultLocaleName`), read once at `init`.
++4. `en-US`.
++
++A tag the catalog has no file for falls back to `en-US`. A file beside the DLL
++(`lang/<tag>.tsv`) overrides the built-in rows of that language, so a translator
++can fix a line without a rebuild.
++
++## English is the key
++
++Most lines in this mod are also state. `price_text()` answers `"Owned"`,
++`"Free"` or `"Price at checkout"` and callers compare it with `==` and `match`;
++`"Cars"`, `"Homes"` and `"Empire"` are keys of `TABS`, `PHOTO_GROUPS` and
++`tab_of()`; the HUD reads `"Hold Y"`, `" is yours"` and `": "` off a line to
++decide what it asks for. Translating those would break the comparisons.
++
++So the rule is: **a token stays English everywhere, and is translated in the
++last metre** — where the string is put on the screen:
++
++- `phoneapp.rs` — `Detail.name` / `about`, `Live.lines` / `bars` / `button` /
++  `tag`, the state labels, `Back`, `Page.title`
++- `shop.rs` — `status_args` / `set_status` keep the English line beside the
++  shown one (`status_english()`, which still answers "was the payment
++  refused?"), so a translated line never changes a decision
++- `phonemod-hle/src/settings/menu.rs` — the panel's names, labels and status
++- `page.rs` — every cell a `Canvas` draws
++- `shophud.rs` — the prompt's action word, the objective line and the notices
++  (`shown()`; the English line stays the key and the lift's "Hold Y" prefix
++  stays parseable)
++
++That keeps the English line as the catalog key: 228 rows per language, the
++English file being the manifest (`en-US.tsv`, key = value).
++
++## Fonts and wrapping
++
++The panel and the phone screen used to ask GDI for `Consolas`, `Segoe UI` and
++`Georgia` with `DEFAULT_CHARSET`, which drops the glyphs a Chinese or Korean
++line needs. `Lang::faces(serif)` now picks a family per script — 微软雅黑 / 黑体
++for `zh-CN`, 微軟正黑體 / 細明體 for `zh-TW`, Malgun Gothic for `ko-KR`, the old
++faces for Latin and Cyrillic.
++
++`wrap()` counts pixels, `wrap_columns()` counts columns, and both keep the CJK
++line-start rules (，。）」 never start a line). `page.rs` used to break on
++spaces only, which overflows for Chinese; `menu.rs` used `len()`, which counts
++bytes (one Chinese character is three).
++
++## Numbers and plurals
++
++`num()` groups digits the way the locale does: `1,234,567` for en-US, de-DE,
++it-IT, es-ES and pt-BR; `1 234 567` (U+00A0) for fr-FR, ru-RU, pl-PL and pt-PT.
++`money()` keeps the `$` sign, as the game does.
++
++`tr_n(one, other, n, rest)` holds Russian and Polish three-form counts in one
++row: `1|2|5` forms separated by `|`, picked by `plural::category()`.
++
++## Adding or fixing a line
++
++1. Add the English line as the key to `en-US.tsv` (tab, then the same line).
++2. Add the row to `lang/<tag>.tsv` for every language. A line left as the
++   English text is a line a translator still has to do — that is visible on
++   purpose.
++3. `scripts/i18n-keys.ps1` lists the literals the code passes to
++   `tr` / `tr_args` / `tr_n` and exits 1 when one has no row in `en-US.tsv`.
++4. `cargo test -p larp-i18n` checks that every language has the same rows, that
++   placeholders survive (`{0}` never becomes `{1}`), and that the forms Russian
++   and Polish need are there.
++
++`{0}`, `{1}` … are the arguments of `tr_args`; `\n` and `\t` are written escaped
++in a row. A row may not start with a space: the loader trims it.
++
++## What is translated today
++
++- The app: tabs, groups, photo groups, every card, every detail page, the foot
++  line, the state labels, the buttons (`Buy {0}`, `Hire {0}`, `Pay {0}` …).
++- The catalog of vehicles, homes, businesses, the empire, yachts, the cruise
++  ship, guards and bribes — names, prices, descriptions.
++- The HUD: prompts, notices, the lift line, wanted level, distance to the marker.
++- The DLL panel: the shop page, the list, the status line.
++- The cruise ship's lifts (`promenade`, `deck 4 lobby`, `cabin corridor`) and
++  their lines.
++
++## What is not
++
++The F10 panel of the loader (`crates/larp-hle/src/settings/menu.rs`,
++`lotpage.rs`) belongs to `larp.exe`, which this DLL does not build; the
++launcher's own UI is separate again (`launcher/src/i18n.ts`).
++
++## Trying it
++
++    set LARP_PANDAMART_LANG=de-DE
++    vodka.exe
++
++`crates/larp-i18n/tests/lang.rs` and the unit tests of `wrap.rs`, `number.rs`
++and `plural.rs` run without the game.
+diff --git a/apps/larp/Cargo.toml b/apps/larp/Cargo.toml
+index 5845f7c..c9572df 100644
+--- a/apps/larp/Cargo.toml
++++ b/apps/larp/Cargo.toml
+@@ -16,6 +16,7 @@ larp-core.workspace = true
  larp-pe.workspace = true
  larp-loader.workspace = true
  larp-hle.workspace = true
@@ -9,10 +202,11 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/apps/la
  larp-shader = { workspace = true, features = ["host"] }
  larp-game.workspace = true
  # Only for the diagnostics build's counting allocator (`main.rs` `HEAP`).
-diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/apps/larp/src/business.rs /home/user/pm-merge/apps/larp/src/business.rs
---- a/apps/larp/src/business.rs	2026-12-14 23:38:29.000000000 +0800
-+++ b/apps/larp/src/business.rs	2026-12-14 23:59:04.248013000 +0800
-@@ -86,7 +86,7 @@
+diff --git a/apps/larp/src/business.rs b/apps/larp/src/business.rs
+index 642fa6f..042226b 100644
+--- a/apps/larp/src/business.rs
++++ b/apps/larp/src/business.rs
+@@ -86,7 +86,7 @@ impl Business {
  
  /// "two days" (as the texts had it), "1 day", "14 days".
  pub(crate) fn wait_days_text(days: i64) -> String {
@@ -21,7 +215,7 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/apps/la
  }
  
  const N: usize = 7;
-@@ -119,6 +119,12 @@
+@@ -119,6 +119,12 @@ pub(crate) fn collect_where(b: &Business) -> &'static str {
      if b.blip.is_some() { "at the bar inside" } else { "at its door" }
  }
  
@@ -34,7 +228,7 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/apps/la
  /// Takings wait at most this many in-game days (shopconfig's).
  fn cap_days() -> i64 {
      crate::shopconfig::int(crate::shopconfig::K::TAKINGS_WAIT_DAYS)
-@@ -208,7 +214,7 @@
+@@ -208,7 +214,7 @@ pub(crate) fn privacy_ask(key: u32) {
      let mut guard = STATE.lock().unwrap_or_else(|e| e.into_inner());
      let Some(s) = guard.as_mut() else { return };
      if !s.owned[i] {
@@ -43,7 +237,7 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/apps/la
          return;
      }
      s.private[i] = !s.private[i];
-@@ -404,7 +410,7 @@
+@@ -404,7 +410,7 @@ pub(crate) unsafe fn buy(image: usize, handler: usize, key: u32) -> String {
          return format!("{} not bought. Wait until the game has loaded.", b.name);
      }
      if s.owned[i] {
@@ -52,7 +246,7 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/apps/la
      }
      if s.job.is_some() {
          return format!("{} not bought. Another payment is in progress. Try again in a moment.", b.name);
-@@ -420,7 +426,7 @@
+@@ -420,7 +426,7 @@ pub(crate) unsafe fn buy(image: usize, handler: usize, key: u32) -> String {
              s.owned[i] = true;
              s.last[i] = now;
              tracing::info!("business: bought {} free at clock {now}", b.name);
@@ -61,7 +255,7 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/apps/la
          }
          let inventory = call(image + INVENTORY_ID_FROM_PED, &[me[0], me[1]])[0] as u32;
          match crate::shopmoney::start(image, inventory, Ask::Charge(b.price()), "a business") {
-@@ -733,16 +739,16 @@
+@@ -733,16 +739,16 @@ fn finish(s: &mut State, what: What, o: &crate::shopmoney::Outcome, clock: i64)
                  s.owned[i] = true;
                  s.last[i] = clock;
                  tracing::info!("business: bought {} for {}: cash {before} -> {after} (request state {:?})", b.name, money(i64::from(price)), o.state);
@@ -81,10 +275,126 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/apps/la
              }
          }
          What::Collect { i, amount, at } => {
-diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/apps/larp/src/shopbribes.rs /home/user/pm-merge/apps/larp/src/shopbribes.rs
---- a/apps/larp/src/shopbribes.rs	2026-12-14 23:38:29.000000000 +0800
-+++ b/apps/larp/src/shopbribes.rs	2026-12-14 23:59:04.305494000 +0800
-@@ -422,38 +422,44 @@
+diff --git a/apps/larp/src/shop.rs b/apps/larp/src/shop.rs
+index 59f7087..2ca7c18 100644
+--- a/apps/larp/src/shop.rs
++++ b/apps/larp/src/shop.rs
+@@ -1539,11 +1539,11 @@ fn buy_tick() {
+                     match house_start(image, key) {
+                         Ok(h) => {
+                             *HOUSE.lock().unwrap_or_else(|e| e.into_inner()) = Some(h);
+-                            menu::status(format!("Buying {}.", name(key)));
++                            menu::status_args("Buying {0}.", &[&name(key)]);
+                         }
+                         Err(why) => {
+                             tracing::warn!("shop house: {key:#x} not started: {why}");
+-                            menu::status(format!("{} not bought. {why}", name(key)));
++                            menu::status_args("{0} not bought. {1}", &[&name(key), &why]);
+                             if let Some(next) = HOUSE_QUEUE.lock().unwrap_or_else(|e| e.into_inner()).pop() {
+                                 menu::ask(next);
+                             }
+@@ -1554,11 +1554,11 @@ fn buy_tick() {
+                 match buy_start(image, key) {
+                     Ok(b) => {
+                         *guard = Some(b);
+-                        menu::status(format!("Buying {}.", name(key)));
++                        menu::status_args("Buying {0}.", &[&name(key)]);
+                     }
+                     Err(why) => {
+                         tracing::warn!("shop buy: item {key:#x} not started: {why}");
+-                        menu::status(format!("{} not bought. {why}", name(key)));
++                        menu::status_args("{0} not bought. {1}", &[&name(key), &why]);
+                     }
+                 }
+             }
+@@ -1748,7 +1748,7 @@ unsafe fn prepay_start(image: usize, key: u32) -> bool {
+         let inventory = call(image + INVENTORY_ID_FROM_PED, &[me[0], me[1]])[0] as u32;
+         let owned = call(image + COUNT_WITH_ITEMID, &[u64::from(inventory), u64::from(key), 0])[0] as i64 > 0;
+         if owned && (HOUSES.contains(&key) || HOMES.contains(&key)) {
+-            menu::status(format!("You already own {name}."));
++            menu::status_args("You already own {0}.", &[&name]);
+             return true;
+         }
+         let Some(price) = price_of(image, key) else {
+@@ -1760,7 +1760,7 @@ unsafe fn prepay_start(image: usize, key: u32) -> bool {
+         if !(HOUSES.contains(&key) || HOMES.contains(&key)) {
+             if let Err(why) = vehicle_check(image, inventory, key) {
+                 tracing::warn!("shop pay: {name}: not bought: {why}");
+-                menu::status(format!("{name} not bought. {why}"));
++                menu::status_args("{0} not bought. {1}", &[&name, &why]);
+                 return true;
+             }
+         }
+@@ -1768,11 +1768,11 @@ unsafe fn prepay_start(image: usize, key: u32) -> bool {
+             Ok(ticket) => {
+                 tracing::info!("shop pay: {name} ({key:#x}): taking the game's price {} first", crate::shopmoney::money(i64::from(price)));
+                 *PREPAY.lock().unwrap_or_else(|e| e.into_inner()) = Some((key, price, ticket));
+-                menu::status(format!("Paying {} for {name}.", crate::shopmoney::money(i64::from(price))));
++                menu::status_args("Paying {0} for {1}.", &[&crate::shopmoney::money(i64::from(price)), &name]);
+             }
+             Err(why) => {
+                 tracing::warn!("shop pay: {name}: not bought: {why}");
+-                menu::status(format!("{name} not bought. {why}"));
++                menu::status_args("{0} not bought. {1}", &[&name, &why]);
+             }
+         }
+         true
+@@ -1794,7 +1794,7 @@ unsafe fn prepay_tick(image: usize) -> bool {
+     if !o.charged() {
+         tracing::warn!("shop pay: {name}: the price was not taken: {} (cash moved {})", o.why(), o.delta());
+         let why = o.why();
+-        menu::status(format!("{name} not bought: {why}. Nothing was taken."));
++        menu::status_args("{0} not bought: {1}. Nothing was taken.", &[&name, &why]);
+         return false;
+     }
+     tracing::info!("shop pay: {name}: {} taken; now the item, the game's free way", crate::shopmoney::money(i64::from(price)));
+@@ -1805,22 +1805,22 @@ unsafe fn prepay_tick(image: usize) -> bool {
+             match house_start(image, key) {
+                 Ok(h) => {
+                     *HOUSE.lock().unwrap_or_else(|e| e.into_inner()) = Some(h);
+-                    menu::status(format!("Paid. Buying {name}."));
++                    menu::status_args("Paid. Buying {0}.", &[&name]);
+                 }
+                 Err(why) => {
+                     let back = give_back(image, 0, key);
+-                    menu::status(format!("{name} not bought. {why}{back}"));
++                    menu::status_args("{0} not bought. {1}{2}", &[&name, &why, &back]);
+                 }
+             }
+         } else {
+             match buy_start(image, key) {
+                 Ok(b) => {
+                     *BUY.lock().unwrap_or_else(|e| e.into_inner()) = Some(b);
+-                    menu::status(format!("Paid. Buying {name}."));
++                    menu::status_args("Paid. Buying {0}.", &[&name]);
+                 }
+                 Err(why) => {
+                     let back = give_back(image, 0, key);
+-                    menu::status(format!("{name} not bought. {why}{back}"));
++                    menu::status_args("{0} not bought. {1}{2}", &[&name, &why, &back]);
+                 }
+             }
+         }
+@@ -2513,12 +2513,12 @@ fn house_tick() {
+                     1 => " It has 1 garage spot.".to_owned(),
+                     n => format!(" It has {n} garage spots."),
+                 };
+-                menu::status(format!("{name} is now yours, for {}.{spots}", crate::shopmoney::money(paid)));
++                menu::status_args("{0} is now yours, for {1}.{2}", &[&name, &crate::shopmoney::money(paid), &spots]);
+             }
+             None => {
+                 tracing::warn!("shop house: failed: {name}: state {state:?}, the property is not there");
+                 let back = give_back(image, h.inventory, h.key);
+-                menu::status(format!("{name} not bought. The game refused the home.{back}"));
++                menu::status_args("{0} not bought. The game refused the home.{1}", &[&name, &back]);
+             }
+         }
+     }
+diff --git a/apps/larp/src/shopbribes.rs b/apps/larp/src/shopbribes.rs
+index f32fad6..1b661c2 100644
+--- a/apps/larp/src/shopbribes.rs
++++ b/apps/larp/src/shopbribes.rs
+@@ -422,38 +422,44 @@ pub(crate) fn live() -> Vec<(u32, menu::Live)> {
          price: price.map(|p| money(i64::from(p))),
          ..Default::default()
      };
@@ -136,7 +446,7 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/apps/la
      };
      vec![(CLEAR, clear), (LOOK, look), (ROAD, road)]
  }
-@@ -679,7 +685,7 @@
+@@ -679,7 +685,7 @@ pub(crate) fn tick(image: usize, original: usize) {
              s.job = None;
              if !o.charged() {
                  tracing::warn!("bribes: {job:?} not paid: {o:?}");
@@ -145,7 +455,7 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/apps/la
                  return;
              }
              match job {
-@@ -771,7 +777,7 @@
+@@ -771,7 +777,7 @@ pub(crate) fn tick(image: usize, original: usize) {
          let inventory = call(image + INVENTORY_ID_FROM_PED, &[me[0], me[1]])[0] as u32;
          match crate::shopmoney::start(image, inventory, Ask::Charge(price), "a bribe") {
              Ok(ticket) => s.job = Some((ticket, job)),
@@ -154,10 +464,11 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/apps/la
          }
      }
  }
-diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/apps/larp/src/shopcruise.rs /home/user/pm-merge/apps/larp/src/shopcruise.rs
---- a/apps/larp/src/shopcruise.rs	2026-12-14 23:38:29.000000000 +0800
-+++ b/apps/larp/src/shopcruise.rs	2026-12-14 23:59:11.435053000 +0800
-@@ -304,7 +304,7 @@
+diff --git a/apps/larp/src/shopcruise.rs b/apps/larp/src/shopcruise.rs
+index c3f0fc4..8a14806 100644
+--- a/apps/larp/src/shopcruise.rs
++++ b/apps/larp/src/shopcruise.rs
+@@ -304,7 +304,7 @@ pub(crate) fn live() -> (Vec<(u32, menu::Live)>, Vec<u32>) {
          let l = if super::has_fixture(KEY, p.group) {
              menu::Live { button: Some(p.name.to_owned()), tag: Some("In place".into()), disabled: true, ..Default::default() }
          } else {
@@ -166,7 +477,7 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/apps/la
          };
          live.push((p.key, l));
      }
-@@ -390,7 +390,7 @@
+@@ -390,7 +390,7 @@ pub(crate) fn ask(key: u32) {
              return;
          }
          b.asked = Some(Some(i));
@@ -175,7 +486,7 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/apps/la
          return;
      }
      if key != KEY {
-@@ -419,7 +419,7 @@
+@@ -419,7 +419,7 @@ pub(crate) fn ask(key: u32) {
          return;
      }
      b.asked = Some(None);
@@ -184,7 +495,7 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/apps/la
  }
  
  const INVENTORY_ID_FROM_PED: Addr = Addr(0x3e8_a2d0);
-@@ -449,7 +449,7 @@
+@@ -449,7 +449,7 @@ pub(crate) unsafe fn buy_tick(image: usize, original: usize) {
              Ok(t) => b.job = Some((t, what)),
              Err(e) => {
                  tracing::info!("cruise: the {name} not bought: {e}");
@@ -193,7 +504,7 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/apps/la
              }
          }
          return;
-@@ -460,7 +460,7 @@
+@@ -460,7 +460,7 @@ pub(crate) unsafe fn buy_tick(image: usize, original: usize) {
      let name = what.map_or_else(|| "cruise ship".to_owned(), |i| lower(PACKS[i].name));
      if !o.charged() {
          tracing::warn!("cruise: the {name} not charged: {o:?}");
@@ -202,7 +513,7 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/apps/la
          return;
      }
      if let Some(i) = what {
-@@ -468,7 +468,7 @@
+@@ -468,7 +468,7 @@ pub(crate) unsafe fn buy_tick(image: usize, original: usize) {
          super::set_fixture(KEY, p.group, true);
          crate::shophome::ask_save();
          tracing::info!("cruise: {} bought for {} (cash {} -> {})", p.name, money(i64::from(crate::shopconfig::money(p.price))), money(o.before), money(o.after));
@@ -211,7 +522,7 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/apps/la
          return;
      }
      {
-@@ -478,7 +478,7 @@
+@@ -478,7 +478,7 @@ pub(crate) unsafe fn buy_tick(image: usize, original: usize) {
      }
      crate::shophome::ask_save();
      tracing::info!("cruise: bought for {} (cash {} -> {})", money(i64::from(price())), money(o.before), money(o.after));
@@ -220,7 +531,7 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/apps/la
  }
  
  // ---------------------------------------------------------------------------
-@@ -1252,8 +1252,9 @@
+@@ -1252,8 +1252,9 @@ pub(super) unsafe fn tick(image: usize, me: [u64; 2], s: &mut Rooms, now: u64) {
                  // (The stop for his place: the sun deck's north side is the
                  // sun deck, so its props are not let go for a moment.)
                  w.mode = Mode::Below(stop_at([a[0], a[1], z]));
@@ -232,7 +543,7 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/apps/la
                  tracing::info!("cruise: below decks: the player in {} (interior {id:#x}) after {} ms, floor {z:.2}", room.name, now - since);
              } else if now >= since + TRAVEL_WAIT {
                  call(image + FREEZE, &[me[0], me[1], 0]);
-@@ -1647,7 +1648,7 @@
+@@ -1647,7 +1648,7 @@ unsafe fn voyage(image: usize, me: [u64; 2], w: &mut World, boat: [u64; 2], b: [
                  w.progress = Some(([b[0], b[1]], now));
                  w.detour = None;
                  w.voyage = Some((i, 0, now, now));
@@ -241,7 +552,7 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/apps/la
                  tracing::info!("cruise: the captain sails to {} by {:?}", DESTS[i].name, w.plan.iter().map(|p| (p[0] as i32, p[1] as i32)).collect::<Vec<_>>());
              }
          }
-@@ -1709,7 +1710,7 @@
+@@ -1709,7 +1710,7 @@ unsafe fn voyage(image: usize, me: [u64; 2], w: &mut World, boat: [u64; 2], b: [
              hold(image, boat);
              remember(b, h);
              w.voyage = None;
@@ -250,10 +561,11 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/apps/la
              crate::shophome::ask_save();
              tracing::info!("cruise: arrived at {} after {} s", DESTS[i].name, (now - since) / 1000);
              return;
-diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/apps/larp/src/shopguards.rs /home/user/pm-merge/apps/larp/src/shopguards.rs
---- a/apps/larp/src/shopguards.rs	2026-12-14 23:38:29.000000000 +0800
-+++ b/apps/larp/src/shopguards.rs	2026-12-14 23:59:04.360240000 +0800
-@@ -459,7 +459,7 @@
+diff --git a/apps/larp/src/shopguards.rs b/apps/larp/src/shopguards.rs
+index ae631ca..5e60d5b 100644
+--- a/apps/larp/src/shopguards.rs
++++ b/apps/larp/src/shopguards.rs
+@@ -459,7 +459,7 @@ pub(crate) fn rows() -> Vec<menu::Entry> {
          v.push(menu::Entry { key: tier_key(t), name: format!("  Hire {} {}", tier.one, crate::shopconfig::short_money(tier.fee())) });
      }
      for slot in 0..CAP {
@@ -262,7 +574,7 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/apps/la
      }
      v
  }
-@@ -853,7 +853,7 @@
+@@ -853,7 +853,7 @@ pub(crate) fn live() -> (Vec<(u32, menu::Live)>, Vec<u32>) {
      }
      for i in 0..CAP {
          match s.hired[i] {
@@ -271,7 +583,7 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/apps/la
              _ => hidden.push(dismiss_key(i)),
          }
      }
-@@ -884,7 +884,7 @@
+@@ -884,7 +884,7 @@ pub(crate) fn ask(key: u32) {
      }
      if let Some(slot) = slot_of_key(key) {
          let Some(t) = s.hired[slot] else {
@@ -280,7 +592,7 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/apps/la
              return;
          };
          s.hired[slot] = None;
-@@ -896,7 +896,7 @@
+@@ -896,7 +896,7 @@ pub(crate) fn ask(key: u32) {
      let Some(t) = tier_of_key(key) else { return };
      let tier = &TIERS[t];
      if s.count() >= CAP {
@@ -289,7 +601,7 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/apps/la
          return;
      }
      if s.asked.is_some() || s.job.is_some() {
-@@ -904,7 +904,7 @@
+@@ -904,7 +904,7 @@ pub(crate) fn ask(key: u32) {
          return;
      }
      s.asked = Some(Asked::Hire(t));
@@ -298,7 +610,7 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/apps/la
  }
  
  /// The state's lines for the save being written: one per guard,
-@@ -1041,7 +1041,7 @@
+@@ -1041,7 +1041,7 @@ unsafe fn money_step(image: usize, original: usize, s: &mut State, now: u64) {
                          }
                      } else {
                          tracing::warn!("guards: a {} not hired: {o:?}", t.one);
@@ -307,7 +619,7 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/apps/la
                      }
                  }
                  Job::Wages { amount, days } => {
-@@ -1067,7 +1067,7 @@
+@@ -1067,7 +1067,7 @@ unsafe fn money_step(image: usize, original: usize, s: &mut State, now: u64) {
          if let Some(Asked::Hire(t)) = s.asked.take() {
              let tier = &TIERS[t];
              if free_slot(&s.hired).is_none() {
@@ -316,7 +628,7 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/apps/la
                  return;
              }
              if menu::free() {
-@@ -1082,7 +1082,7 @@
+@@ -1082,7 +1082,7 @@ unsafe fn money_step(image: usize, original: usize, s: &mut State, now: u64) {
              }
              match crate::shopmoney::start(image, inventory, Ask::Charge(tier.fee()), "a bodyguard") {
                  Ok(ticket) => s.job = Some((ticket, Job::Hire { tier: t, fee: tier.fee() })),
@@ -325,10 +637,11 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/apps/la
              }
              return;
          }
-diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/apps/larp/src/shophud.rs /home/user/pm-merge/apps/larp/src/shophud.rs
---- a/apps/larp/src/shophud.rs	2026-12-14 23:38:29.000000000 +0800
-+++ b/apps/larp/src/shophud.rs	2026-12-14 23:59:11.320203000 +0800
-@@ -561,7 +561,7 @@
+diff --git a/apps/larp/src/shophud.rs b/apps/larp/src/shophud.rs
+index 9b0a4b6..ce82874 100644
+--- a/apps/larp/src/shophud.rs
++++ b/apps/larp/src/shophud.rs
+@@ -561,7 +561,7 @@ unsafe fn step(h: &mut Hud) {
                      if prompt != 0 {
                          call(image + ADD_PROMPT_FLAG.0, &[u64::from(prompt), PROMPT_FLAG]);
                          let action = call(image + GET_ACTION.0, &[u64::from(prompt), ACTION])[0] as u32;
@@ -337,7 +650,7 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/apps/la
                          for f in ACTION_FLAGS {
                              call(image + ADD_ACTION_FLAG.0, &[u64::from(action), f]);
                          }
-@@ -583,7 +583,7 @@
+@@ -583,7 +583,7 @@ unsafe fn step(h: &mut Hud) {
                  if let Some(s) = h.shown.as_mut() {
                      if s.text != text {
                          if short(&s.text) != short(text) {
@@ -346,7 +659,7 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/apps/la
                          }
                          s.text = text.to_owned();
                      }
-@@ -668,6 +668,19 @@
+@@ -668,6 +668,19 @@ unsafe fn vehicle_near(h: &mut Hud, pos: [f32; 3]) -> bool {
      near
  }
  
@@ -366,7 +679,7 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/apps/la
  /// A line that only tells goes on the title's objective line, unless the
  /// title shows an objective of its own now: then larp's panel shows it.
  ///
-@@ -675,6 +688,8 @@
+@@ -675,6 +688,8 @@ unsafe fn vehicle_near(h: &mut Hud, pos: [f32; 3]) -> bool {
  /// As `shop::call`.
  unsafe fn tell(h: &mut Hud, text: &str) -> bool {
      let image = h.image;
@@ -375,10 +688,11 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/apps/la
      // The objective fades after five seconds. Refresh an actionable hold
      // while the driver waits, still yielding to the game's own objective.
      if h.told.as_ref().is_some_and(|t| {
-diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/apps/larp/src/shoplot.rs /home/user/pm-merge/apps/larp/src/shoplot.rs
---- a/apps/larp/src/shoplot.rs	2026-12-14 23:38:29.000000000 +0800
-+++ b/apps/larp/src/shoplot.rs	2026-12-14 23:59:04.413111000 +0800
-@@ -741,14 +741,14 @@
+diff --git a/apps/larp/src/shoplot.rs b/apps/larp/src/shoplot.rs
+index 39defa5..faedd0e 100644
+--- a/apps/larp/src/shoplot.rs
++++ b/apps/larp/src/shoplot.rs
+@@ -741,14 +741,14 @@ pub(crate) fn ask(key: u32) {
      match key {
          LOT if s.bays == 0 => {
              s.asked = Some(Asked::Buy);
@@ -397,7 +711,7 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/apps/la
          }
          _ => {}
      }
-@@ -879,7 +879,7 @@
+@@ -879,7 +879,7 @@ unsafe fn money_step(image: usize, me: [u64; 2], s: &mut State) {
                  s.say(if more { format!("Added 50 bays for {}. Your parking lot has {} bays.", money(i64::from(price)), s.bays) } else { format!("The parking lot is now yours, for {}. Drive in, stop and hold Y to park.", money(i64::from(price))) });
              } else {
                  tracing::warn!("lot: not bought: {o:?}");
@@ -406,7 +720,7 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/apps/la
              }
              return;
          }
-@@ -894,7 +894,7 @@
+@@ -894,7 +894,7 @@ unsafe fn money_step(image: usize, me: [u64; 2], s: &mut State) {
          let inventory = call(image + INVENTORY_OF_PED, &[me[0], me[1]])[0] as u32;
          match crate::shopmoney::start(image, inventory, Ask::Charge(price), "the parking lot") {
              Ok(ticket) => s.job = Some((ticket, price, more)),
@@ -415,10 +729,11 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/apps/la
          }
      }
  }
-diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/apps/larp/src/shopmoney.rs /home/user/pm-merge/apps/larp/src/shopmoney.rs
---- a/apps/larp/src/shopmoney.rs	2026-12-14 23:38:29.000000000 +0800
-+++ b/apps/larp/src/shopmoney.rs	2026-12-14 23:59:04.438209000 +0800
-@@ -121,15 +121,8 @@
+diff --git a/apps/larp/src/shopmoney.rs b/apps/larp/src/shopmoney.rs
+index f715aa4..1d576be 100644
+--- a/apps/larp/src/shopmoney.rs
++++ b/apps/larp/src/shopmoney.rs
+@@ -121,15 +121,8 @@ fn u64_at(b: &[u8], at: usize) -> u64 {
  
  /// Cash as the mod shows it: $1,234,567.
  pub(crate) fn money(v: i64) -> String {
@@ -436,7 +751,7 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/apps/la
  }
  
  /// Called by `shop::lend_costs` while it builds the longer cost table
-@@ -971,10 +964,10 @@
+@@ -971,10 +964,10 @@ impl Outcome {
      /// Why a charge failed, for the player.
      pub(crate) fn why(&self) -> String {
          match self.code {
@@ -450,10 +765,11 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/apps/la
          }
      }
  }
-diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/apps/larp/src/shoppacks.rs /home/user/pm-merge/apps/larp/src/shoppacks.rs
---- a/apps/larp/src/shoppacks.rs	2026-12-14 23:38:29.000000000 +0800
-+++ b/apps/larp/src/shoppacks.rs	2026-12-14 23:59:04.462736000 +0800
-@@ -303,7 +303,7 @@
+diff --git a/apps/larp/src/shoppacks.rs b/apps/larp/src/shoppacks.rs
+index dea6069..23bdadc 100644
+--- a/apps/larp/src/shoppacks.rs
++++ b/apps/larp/src/shoppacks.rs
+@@ -303,7 +303,7 @@ pub(crate) fn ask(key: u32) {
              .filter_map(|g| pack_in(w.key, g).map(|p| (g, p)))
              .map(|(g, p)| if crate::shoprooms::has_fixture(w.key, g) { format!("{} installed", lower(p.name)) } else { format!("{} {}", lower(p.name), money(i64::from(price(w.key, p)))) })
              .collect();
@@ -462,7 +778,7 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/apps/la
          return;
      }
      let Some((_, w, group)) = parts(key) else { return };
-@@ -328,7 +328,7 @@
+@@ -328,7 +328,7 @@ pub(crate) fn ask(key: u32) {
      }
      s.asked = Some(key);
      if price(w.key, p) > 0 {
@@ -471,7 +787,7 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/apps/la
      }
  }
  
-@@ -364,7 +364,7 @@
+@@ -364,7 +364,7 @@ pub(crate) unsafe fn tick(image: usize, original: usize) {
          // SAFETY: by contract.
          match unsafe { crate::shopmoney::start(image, inventory, Ask::Charge(cost), "a home's fixture") } {
              Ok(t) => s.job = Some((t, key, cost)),
@@ -480,7 +796,7 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/apps/la
          }
          return;
      }
-@@ -375,7 +375,7 @@
+@@ -375,7 +375,7 @@ pub(crate) unsafe fn tick(image: usize, original: usize) {
      let Some(p) = pack_in(w.key, group) else { return };
      if !o.charged() {
          tracing::warn!("packs: {} for {} not charged: {o:?}", p.name, w.name);
@@ -489,10 +805,11 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/apps/la
          return;
      }
      // The other of a shared corner goes, with what needs it.
-diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/apps/larp/src/shopphone.rs /home/user/pm-merge/apps/larp/src/shopphone.rs
---- a/apps/larp/src/shopphone.rs	2026-12-14 23:38:29.000000000 +0800
-+++ b/apps/larp/src/shopphone.rs	2026-12-14 23:59:04.487777000 +0800
-@@ -155,14 +155,16 @@
+diff --git a/apps/larp/src/shopphone.rs b/apps/larp/src/shopphone.rs
+index 47b7a17..e1b1ce3 100644
+--- a/apps/larp/src/shopphone.rs
++++ b/apps/larp/src/shopphone.rs
+@@ -155,14 +155,16 @@ pub(crate) fn install() {
          } else if let Some(b) = crate::business::BUSINESSES.iter().find(|b| b.key == e.key) {
              (
                  8,
@@ -517,7 +834,7 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/apps/la
                  ),
                  "buildings",
              )
-@@ -718,7 +720,10 @@
+@@ -718,7 +720,10 @@ fn live_tick(image: usize, handler: usize, now: u64) {
                  key,
                  menu::Live {
                      tag: Some("Owned".into()),
@@ -529,124 +846,11 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/apps/la
                          .into_iter()
                          .chain(crate::business::upgrades::earns_line(key))
                          .collect(),
-diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/apps/larp/src/shop.rs /home/user/pm-merge/apps/larp/src/shop.rs
---- a/apps/larp/src/shop.rs	2026-12-14 23:38:29.000000000 +0800
-+++ b/apps/larp/src/shop.rs	2026-12-14 23:59:04.279154000 +0800
-@@ -1539,11 +1539,11 @@
-                     match house_start(image, key) {
-                         Ok(h) => {
-                             *HOUSE.lock().unwrap_or_else(|e| e.into_inner()) = Some(h);
--                            menu::status(format!("Buying {}.", name(key)));
-+                            menu::status_args("Buying {0}.", &[&name(key)]);
-                         }
-                         Err(why) => {
-                             tracing::warn!("shop house: {key:#x} not started: {why}");
--                            menu::status(format!("{} not bought. {why}", name(key)));
-+                            menu::status_args("{0} not bought. {1}", &[&name(key), &why]);
-                             if let Some(next) = HOUSE_QUEUE.lock().unwrap_or_else(|e| e.into_inner()).pop() {
-                                 menu::ask(next);
-                             }
-@@ -1554,11 +1554,11 @@
-                 match buy_start(image, key) {
-                     Ok(b) => {
-                         *guard = Some(b);
--                        menu::status(format!("Buying {}.", name(key)));
-+                        menu::status_args("Buying {0}.", &[&name(key)]);
-                     }
-                     Err(why) => {
-                         tracing::warn!("shop buy: item {key:#x} not started: {why}");
--                        menu::status(format!("{} not bought. {why}", name(key)));
-+                        menu::status_args("{0} not bought. {1}", &[&name(key), &why]);
-                     }
-                 }
-             }
-@@ -1748,7 +1748,7 @@
-         let inventory = call(image + INVENTORY_ID_FROM_PED, &[me[0], me[1]])[0] as u32;
-         let owned = call(image + COUNT_WITH_ITEMID, &[u64::from(inventory), u64::from(key), 0])[0] as i64 > 0;
-         if owned && (HOUSES.contains(&key) || HOMES.contains(&key)) {
--            menu::status(format!("You already own {name}."));
-+            menu::status_args("You already own {0}.", &[&name]);
-             return true;
-         }
-         let Some(price) = price_of(image, key) else {
-@@ -1760,7 +1760,7 @@
-         if !(HOUSES.contains(&key) || HOMES.contains(&key)) {
-             if let Err(why) = vehicle_check(image, inventory, key) {
-                 tracing::warn!("shop pay: {name}: not bought: {why}");
--                menu::status(format!("{name} not bought. {why}"));
-+                menu::status_args("{0} not bought. {1}", &[&name, &why]);
-                 return true;
-             }
-         }
-@@ -1768,11 +1768,11 @@
-             Ok(ticket) => {
-                 tracing::info!("shop pay: {name} ({key:#x}): taking the game's price {} first", crate::shopmoney::money(i64::from(price)));
-                 *PREPAY.lock().unwrap_or_else(|e| e.into_inner()) = Some((key, price, ticket));
--                menu::status(format!("Paying {} for {name}.", crate::shopmoney::money(i64::from(price))));
-+                menu::status_args("Paying {0} for {1}.", &[&crate::shopmoney::money(i64::from(price)), &name]);
-             }
-             Err(why) => {
-                 tracing::warn!("shop pay: {name}: not bought: {why}");
--                menu::status(format!("{name} not bought. {why}"));
-+                menu::status_args("{0} not bought. {1}", &[&name, &why]);
-             }
-         }
-         true
-@@ -1794,7 +1794,7 @@
-     if !o.charged() {
-         tracing::warn!("shop pay: {name}: the price was not taken: {} (cash moved {})", o.why(), o.delta());
-         let why = o.why();
--        menu::status(format!("{name} not bought: {why}. Nothing was taken."));
-+        menu::status_args("{0} not bought: {1}. Nothing was taken.", &[&name, &why]);
-         return false;
-     }
-     tracing::info!("shop pay: {name}: {} taken; now the item, the game's free way", crate::shopmoney::money(i64::from(price)));
-@@ -1805,22 +1805,22 @@
-             match house_start(image, key) {
-                 Ok(h) => {
-                     *HOUSE.lock().unwrap_or_else(|e| e.into_inner()) = Some(h);
--                    menu::status(format!("Paid. Buying {name}."));
-+                    menu::status_args("Paid. Buying {0}.", &[&name]);
-                 }
-                 Err(why) => {
-                     let back = give_back(image, 0, key);
--                    menu::status(format!("{name} not bought. {why}{back}"));
-+                    menu::status_args("{0} not bought. {1}{2}", &[&name, &why, &back]);
-                 }
-             }
-         } else {
-             match buy_start(image, key) {
-                 Ok(b) => {
-                     *BUY.lock().unwrap_or_else(|e| e.into_inner()) = Some(b);
--                    menu::status(format!("Paid. Buying {name}."));
-+                    menu::status_args("Paid. Buying {0}.", &[&name]);
-                 }
-                 Err(why) => {
-                     let back = give_back(image, 0, key);
--                    menu::status(format!("{name} not bought. {why}{back}"));
-+                    menu::status_args("{0} not bought. {1}{2}", &[&name, &why, &back]);
-                 }
-             }
-         }
-@@ -2513,12 +2513,12 @@
-                     1 => " It has 1 garage spot.".to_owned(),
-                     n => format!(" It has {n} garage spots."),
-                 };
--                menu::status(format!("{name} is now yours, for {}.{spots}", crate::shopmoney::money(paid)));
-+                menu::status_args("{0} is now yours, for {1}.{2}", &[&name, &crate::shopmoney::money(paid), &spots]);
-             }
-             None => {
-                 tracing::warn!("shop house: failed: {name}: state {state:?}, the property is not there");
-                 let back = give_back(image, h.inventory, h.key);
--                menu::status(format!("{name} not bought. The game refused the home.{back}"));
-+                menu::status_args("{0} not bought. The game refused the home.{1}", &[&name, &back]);
-             }
-         }
-     }
-diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/apps/larp/src/shopstash.rs /home/user/pm-merge/apps/larp/src/shopstash.rs
---- a/apps/larp/src/shopstash.rs	2026-12-14 23:38:29.000000000 +0800
-+++ b/apps/larp/src/shopstash.rs	2026-12-14 23:59:11.473499000 +0800
-@@ -758,7 +758,7 @@
+diff --git a/apps/larp/src/shopstash.rs b/apps/larp/src/shopstash.rs
+index 1cb89a7..9127086 100644
+--- a/apps/larp/src/shopstash.rs
++++ b/apps/larp/src/shopstash.rs
+@@ -758,7 +758,7 @@ unsafe fn step(image: usize, handler: usize, now: u64) {
                      tracing::info!("stash: {ask:?} asked at the spot");
                      s.job = Some((t, chosen.0, chosen.1));
                  }
@@ -655,10 +859,11 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/apps/la
              }
              s.since = Some(now);
          }
-diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/apps/larp/src/shopupgrades.rs /home/user/pm-merge/apps/larp/src/shopupgrades.rs
---- a/apps/larp/src/shopupgrades.rs	2026-12-14 23:38:29.000000000 +0800
-+++ b/apps/larp/src/shopupgrades.rs	2026-12-14 23:59:04.512606000 +0800
-@@ -391,7 +391,7 @@
+diff --git a/apps/larp/src/shopupgrades.rs b/apps/larp/src/shopupgrades.rs
+index c038a4a..5e6be59 100644
+--- a/apps/larp/src/shopupgrades.rs
++++ b/apps/larp/src/shopupgrades.rs
+@@ -391,7 +391,7 @@ pub(crate) fn live() -> (Vec<(u32, menu::Live)>, Vec<u32>) {
                  } else if blocked(row).is_some() {
                      menu::Live { button: Some(name), tag: Some(money(i64::from(price))), disabled: true, ..Default::default() }
                  } else {
@@ -667,7 +872,7 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/apps/la
                  }
              }
          };
-@@ -471,7 +471,7 @@
+@@ -471,7 +471,7 @@ pub(crate) fn ask(key: u32) {
                  upgrade(r).map(|(n, _, p, b)| if bits(r) & b != 0 { format!("{} installed", lower(&n)) } else { format!("{} {}", lower(&n), money(i64::from(p))) })
              })
              .collect();
@@ -676,7 +881,7 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/apps/la
          return;
      };
      let text = if !owned_kept(row) {
-@@ -491,7 +491,7 @@
+@@ -491,7 +491,7 @@ pub(crate) fn ask(key: u32) {
          return;
      }
      s.asked = Some(key);
@@ -685,7 +890,7 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/apps/la
  }
  
  const INVENTORY_ID_FROM_PED: crate::modaddr::Addr = crate::modaddr::Addr(0x3e8_a2d0);
-@@ -525,7 +525,7 @@
+@@ -525,7 +525,7 @@ pub(crate) unsafe fn tick(image: usize, original: usize) {
          let Some((name, _, price, _)) = upgrade(row) else { return };
          if menu::free() {
              set(row, true);
@@ -694,7 +899,7 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/apps/la
              return;
          }
          // SAFETY: by contract; a native with no argument, then one with the ped.
-@@ -536,7 +536,7 @@
+@@ -536,7 +536,7 @@ pub(crate) unsafe fn tick(image: usize, original: usize) {
          // SAFETY: by contract.
          match unsafe { crate::shopmoney::start(image, inventory, Ask::Charge(price), "an upgrade") } {
              Ok(t) => s.job = Some((t, key, price)),
@@ -703,7 +908,7 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/apps/la
          }
          return;
      }
-@@ -548,12 +548,12 @@
+@@ -548,12 +548,12 @@ pub(crate) unsafe fn tick(image: usize, original: usize) {
      let (_, place) = place(row);
      if !o.charged() {
          tracing::warn!("upgrades: {name} for {place} not charged: {o:?}");
@@ -718,10 +923,11 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/apps/la
  }
  
  fn set(row: Row, on: bool) {
-diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/apps/larp/src/shopyacht.rs /home/user/pm-merge/apps/larp/src/shopyacht.rs
---- a/apps/larp/src/shopyacht.rs	2026-12-14 23:38:29.000000000 +0800
-+++ b/apps/larp/src/shopyacht.rs	2026-12-14 23:59:11.462752000 +0800
-@@ -400,7 +400,7 @@
+diff --git a/apps/larp/src/shopyacht.rs b/apps/larp/src/shopyacht.rs
+index c5957fc..a6b12c4 100644
+--- a/apps/larp/src/shopyacht.rs
++++ b/apps/larp/src/shopyacht.rs
+@@ -400,7 +400,7 @@ pub(crate) fn live(owned: &[u32]) -> (Vec<(u32, menu::Live)>, Vec<u32>) {
              } else if hired(y, r) {
                  menu::Live { button: Some(role.name.to_owned()), tag: Some("Hired".into()), disabled: true, ..Default::default() }
              } else {
@@ -730,7 +936,7 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/apps/la
              };
              live.push((key(y, r as u32), l));
          }
-@@ -412,7 +412,7 @@
+@@ -412,7 +412,7 @@ pub(crate) fn live(owned: &[u32]) -> (Vec<(u32, menu::Live)>, Vec<u32>) {
              } else if bought(y, p) {
                  menu::Live { button: Some(PACKS[p].name.to_owned()), tag: Some("In place".into()), disabled: true, ..Default::default() }
              } else {
@@ -739,7 +945,7 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/apps/la
              };
              live.push((key(y, PACK_BASE + p as u32), l));
          }
-@@ -475,7 +475,7 @@
+@@ -475,7 +475,7 @@ pub(crate) fn ask(key: u32) {
          return;
      }
      b.asked = Some(key);
@@ -748,7 +954,7 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/apps/la
  }
  
  const INVENTORY_ID_FROM_PED: Addr = Addr(0x3e8_a2d0);
-@@ -503,7 +503,7 @@
+@@ -503,7 +503,7 @@ pub(crate) unsafe fn buy_tick(image: usize, original: usize) {
              Ok(t) => b.job = Some((t, key)),
              Err(e) => {
                  tracing::info!("yacht: the {} not bought: {e}", name_of(item));
@@ -757,7 +963,7 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/apps/la
              }
          }
          return;
-@@ -514,7 +514,7 @@
+@@ -514,7 +514,7 @@ pub(crate) unsafe fn buy_tick(image: usize, original: usize) {
      let Some((y, item)) = parts(key) else { return };
      if !o.charged() {
          tracing::warn!("yacht: the {} for the {} not charged: {o:?}", name_of(item), YACHTS[y].name);
@@ -766,7 +972,7 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/apps/la
          return;
      }
      let mut gone = String::new();
-@@ -534,7 +534,7 @@
+@@ -534,7 +534,7 @@ pub(crate) unsafe fn buy_tick(image: usize, original: usize) {
      }
      tracing::info!("yacht: {} bought for the {} for {} (cash {} -> {})", name_of(item), YACHTS[y].name, money(i64::from(price_of(item))), money(o.before), money(o.after));
      let what = if matches!(item, Item::Role(_)) { "Hired a" } else { "Bought the" };
@@ -775,7 +981,7 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/apps/la
  }
  
  // ---------------------------------------------------------------------------
-@@ -1033,7 +1033,7 @@
+@@ -1033,7 +1033,7 @@ unsafe fn scan(image: usize, me: [u64; 2], pos: [f32; 3], w: &mut World) {
                  w.his = Some((h, y));
                  w.settle = Some((h, y, crate::shop::now_ms(), 0, true));
                  tracing::info!("yacht: his {} delivered at sea at ({:.1} {:.1}), kept there; he goes aboard once it settles", YACHTS[y].name, at[0], at[1]);
@@ -784,7 +990,7 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/apps/la
                  continue;
              }
              // (While his own yacht is out, another of the model is not his:
-@@ -1091,7 +1091,7 @@
+@@ -1091,7 +1091,7 @@ unsafe fn to_berth(image: usize, me: [u64; 2], w: &mut World, h: [u64; 2], y: us
              crate::shophud::note_jump();
          }
          tracing::info!("yacht: delivered {} moved to {} ({:.2} {:.2}, heading {:.0}); the player {}", YACHTS[y].name, b.name, b.boat[0], b.boat[1], b.boat[2], if on_foot { "goes aboard once it settles" } else { "left where he is (not on foot)" });
@@ -793,10 +999,11 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/apps/la
      }
  }
  
-diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/apps/phonemod/Cargo.toml /home/user/pm-merge/apps/phonemod/Cargo.toml
---- a/apps/phonemod/Cargo.toml	2026-12-14 23:38:29.000000000 +0800
-+++ b/apps/phonemod/Cargo.toml	2026-12-14 23:59:04.563734000 +0800
-@@ -17,10 +17,12 @@
+diff --git a/apps/phonemod/Cargo.toml b/apps/phonemod/Cargo.toml
+index dc13a7b..e84e03f 100644
+--- a/apps/phonemod/Cargo.toml
++++ b/apps/phonemod/Cargo.toml
+@@ -17,10 +17,12 @@ modsig = { path = "../../crates/modsig" }
  larp_hle = { path = "../../crates/phonemod-hle", package = "phonemod-hle" }
  larp_loader = { path = "../../crates/phonemod-loader", package = "phonemod-loader" }
  larp_gpu = { path = "../../crates/phonemod-gpu", package = "phonemod-gpu" }
@@ -809,10 +1016,11 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/apps/ph
      "Win32_System_LibraryLoader",
      "Win32_System_SystemServices",
      "Win32_System_Threading",
-diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/apps/phonemod/src/front.rs /home/user/pm-merge/apps/phonemod/src/front.rs
---- a/apps/phonemod/src/front.rs	2026-12-14 23:38:29.000000000 +0800
-+++ b/apps/phonemod/src/front.rs	2026-12-14 23:59:04.590630000 +0800
-@@ -71,8 +71,23 @@
+diff --git a/apps/phonemod/src/front.rs b/apps/phonemod/src/front.rs
+index e1d8488..2ca81c3 100644
+--- a/apps/phonemod/src/front.rs
++++ b/apps/phonemod/src/front.rs
+@@ -71,8 +71,23 @@ fn init_log(dir: &Path) {
      }
  }
  
@@ -836,83 +1044,11 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/apps/ph
      tracing::info!("phonemod {}: loaded", env!("CARGO_PKG_VERSION"));
      if std::env::var("LARP_SHOP").as_deref() != Ok("1") {
          tracing::info!("phonemod: off (LARP_SHOP is not 1)");
-diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/Cargo.lock /home/user/pm-merge/Cargo.lock
---- a/Cargo.lock	2026-12-14 23:38:29.000000000 +0800
-+++ b/Cargo.lock	2026-12-14 23:59:04.168416000 +0800
-@@ -222,6 +222,7 @@
-  "larp-game",
-  "larp-gpu",
-  "larp-hle",
-+ "larp-i18n",
-  "larp-loader",
-  "larp-pe",
-  "larp-shader",
-@@ -277,6 +278,7 @@
-  "blake3",
-  "cc",
-  "larp-formats",
-+ "larp-i18n",
-  "larp-pipeline",
-  "larp-shader",
-  "larp-tracy",
-@@ -297,6 +299,7 @@
-  "larp-formats",
-  "larp-game",
-  "larp-gpu",
-+ "larp-i18n",
-  "larp-loader",
-  "larp-opus",
-  "larp-pe",
-@@ -309,6 +312,10 @@
- ]
- 
- [[package]]
-+name = "larp-i18n"
-+version = "0.1.0"
-+
-+[[package]]
- name = "larp-loader"
- version = "0.1.0"
- dependencies = [
-@@ -499,6 +506,7 @@
- version = "0.1.0"
- dependencies = [
-  "larp-core",
-+ "larp-i18n",
-  "modsig",
-  "phonemod-gpu",
-  "phonemod-hle",
-@@ -512,6 +520,7 @@
- name = "phonemod-gpu"
- version = "0.1.0"
- dependencies = [
-+ "larp-i18n",
-  "windows",
-  "zlib-rs",
- ]
-@@ -520,6 +529,7 @@
- name = "phonemod-hle"
- version = "0.1.0"
- dependencies = [
-+ "larp-i18n",
-  "modsig",
-  "phonemod-gpu",
-  "tracing",
-diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/Cargo.toml /home/user/pm-merge/Cargo.toml
---- a/Cargo.toml	2026-12-14 23:38:29.000000000 +0800
-+++ b/Cargo.toml	2026-12-14 23:59:04.192285000 +0800
-@@ -24,6 +24,7 @@
- larp-ultrawide = { path = "crates/larp-ultrawide" }
- larp-deflate = { path = "crates/larp-deflate" }
- larp-opus = { path = "crates/larp-opus" }
-+larp-i18n = { path = "crates/larp-i18n" }
- 
- # External crates
- anyhow = "1.0.104"
-diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/larp-gpu/Cargo.toml /home/user/pm-merge/crates/larp-gpu/Cargo.toml
---- a/crates/larp-gpu/Cargo.toml	2026-12-14 23:38:29.000000000 +0800
-+++ b/crates/larp-gpu/Cargo.toml	2026-12-14 23:59:04.617298000 +0800
-@@ -16,6 +16,7 @@
+diff --git a/crates/larp-gpu/Cargo.toml b/crates/larp-gpu/Cargo.toml
+index 7fb3f7e..c1617b1 100644
+--- a/crates/larp-gpu/Cargo.toml
++++ b/crates/larp-gpu/Cargo.toml
+@@ -16,6 +16,7 @@ anyhow.workspace = true
  smallvec = "1.16"
  larp-formats.workspace = true
  larp-pipeline.workspace = true
@@ -920,9 +1056,10 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/
  larp-shader = { workspace = true, features = ["host"] }
  windows-sys = { workspace = true, features = ["Win32_Foundation", "Win32_Security", "Win32_System_Diagnostics_Debug", "Win32_System_Diagnostics_ToolHelp", "Win32_System_Kernel", "Win32_System_LibraryLoader", "Win32_System_Memory", "Win32_System_Performance", "Win32_System_ProcessStatus", "Win32_System_Registry", "Win32_System_SystemInformation", "Win32_System_Threading"] }
  windows = { workspace = true, features = [
-diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/larp-gpu/src/phonescreen/page.rs /home/user/pm-merge/crates/larp-gpu/src/phonescreen/page.rs
---- a/crates/larp-gpu/src/phonescreen/page.rs	2026-12-14 23:38:29.000000000 +0800
-+++ b/crates/larp-gpu/src/phonescreen/page.rs	2026-12-14 23:59:04.650612000 +0800
+diff --git a/crates/larp-gpu/src/phonescreen/page.rs b/crates/larp-gpu/src/phonescreen/page.rs
+index 5fc99c8..18d9ef0 100644
+--- a/crates/larp-gpu/src/phonescreen/page.rs
++++ b/crates/larp-gpu/src/phonescreen/page.rs
 @@ -9,6 +9,7 @@
  
  use std::path::PathBuf;
@@ -931,7 +1068,7 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/
  use windows::Win32::Foundation::{COLORREF, RECT, SIZE};
  use windows::Win32::Graphics::Gdi::*;
  use windows::core::PCWSTR;
-@@ -335,8 +336,16 @@
+@@ -335,8 +336,16 @@ const BADGE: u32 = 0x1a1c21;
  /// A bar's filled part (not green: the green is for what A does).
  const FILL: u32 = 0x9aa0aa;
  const NOTICE: u32 = 0x15171c;
@@ -950,7 +1087,7 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/
  /// The page's side margin, the header's line, the kicker, the title (units).
  const MARGIN: f32 = 20.0;
  const HEAD_Y: f32 = 11.0;
-@@ -416,6 +425,8 @@
+@@ -416,6 +425,8 @@ struct Canvas {
      h: i32,
      /// Pixels per unit.
      u: f32,
@@ -959,7 +1096,7 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/
      /// The picture began as a given one (the home screen).
      based: bool,
      /// How far text may shrink to fit before an ellipsis (a share).
-@@ -452,7 +463,7 @@
+@@ -452,7 +463,7 @@ impl Canvas {
              let bitmap = CreateDIBSection(Some(dc), &info, DIB_RGB_COLORS, &mut bits, None, 0).unwrap_or_default();
              let old = SelectObject(dc, bitmap.into());
              SetBkMode(dc, TRANSPARENT);
@@ -968,7 +1105,7 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/
          }
      }
  
-@@ -470,6 +481,25 @@
+@@ -470,6 +481,25 @@ impl Canvas {
          (units * self.u).round() as i32
      }
  
@@ -994,7 +1131,7 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/
      /// The BGRA bytes of pixel (x, y).
      fn at(&mut self, x: i32, y: i32) -> Option<&mut [u8]> {
          if self.bits.is_null() || x < 0 || y < self.clip.0 || x >= self.w || y >= self.h || y >= self.clip.1 {
-@@ -547,8 +577,8 @@
+@@ -547,8 +577,8 @@ impl Canvas {
          }
      }
  
@@ -1005,7 +1142,7 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/
          // SAFETY: a plain font creation; the name lives through the call.
          unsafe {
              CreateFontW(
-@@ -585,7 +615,7 @@
+@@ -585,7 +615,7 @@ impl Canvas {
  
      /// `text` with its top left at (x, y), cut with an ellipsis to `max`
      /// pixels wide. `align`: 0 left, 1 centred on x, 2 right-aligned to x.
@@ -1014,7 +1151,7 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/
          if text.is_empty() {
              return;
          }
-@@ -670,7 +700,7 @@
+@@ -670,7 +700,7 @@ impl Canvas {
                      self.round_ring((cx - r - 7.0 * s) as i32, (cy - r - 7.0 * s) as i32, (cx + r + 7.0 * s) as i32, (cy + r + 7.0 * s) as i32, r + 7.0 * s, 3.0 * s, 0xf6f6f6);
                  }
                  // The label: a dark pill with the app's name.
@@ -1023,7 +1160,7 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/
                  let tw = self.measure(font, APP_NAME);
                  // SAFETY: the font made just above.
                  unsafe {
-@@ -681,13 +711,13 @@
+@@ -681,13 +711,13 @@ impl Canvas {
                  let (x0, y0, x1, y1) = ((lx - pw / 2.0) as i32, (ly - ph / 2.0) as i32, (lx + pw / 2.0) as i32, (ly + ph / 2.0) as i32);
                  self.round_rect(x0, y0, x1, y1, ph / 2.0, 0x2c3036);
                  self.round_ring(x0, y0, x1, y1, ph / 2.0, 1.5 * s, 0x6a6f78);
@@ -1039,7 +1176,7 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/
              }
              return;
          }
-@@ -706,13 +736,13 @@
+@@ -706,13 +736,13 @@ impl Canvas {
          // The header line: the back mark and where it goes, the money on the right.
          let money_w = match &page.money {
              Some(m) => {
@@ -1055,7 +1192,7 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/
                  mw
              }
              None => 0,
-@@ -722,17 +752,17 @@
+@@ -722,17 +752,17 @@ impl Canvas {
                  Some(to) => format!("\u{2039}  {to}"),
                  None => "\u{2039}".to_owned(),
              };
@@ -1076,7 +1213,7 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/
          self.shrink = 0.78;
          let mut y = self.px(TITLE_Y + TITLE_SIZE + 12.0);
          // The tabs: plain words, the chosen one white over a green line; LB
-@@ -742,8 +772,8 @@
+@@ -742,8 +772,8 @@ impl Canvas {
              let top = y - self.px(4.0);
              // (Run 765: at 11 units with 26 for each hint "Businesses" was cut.)
              let hint = self.px(14.0);
@@ -1087,7 +1224,7 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/
              let (x0, x1) = (self.px(18.0), w - self.px(18.0));
              // The largest type at which all the names fit with a gap between
              // them; each name's cell as wide as the name, the room left shared.
-@@ -751,7 +781,7 @@
+@@ -751,7 +781,7 @@ impl Canvas {
              let mut size = 13.5;
              let mut widths: Vec<i32>;
              loop {
@@ -1096,7 +1233,7 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/
                  widths = page.tabs.iter().map(|t| self.measure(font, t)).collect();
                  // SAFETY: the font made just above.
                  unsafe {
-@@ -769,7 +799,7 @@
+@@ -769,7 +799,7 @@ impl Canvas {
                  let cell = widths[i] + spare;
                  let cx = x + cell / 2;
                  let chosen = i == page.tab;
@@ -1105,7 +1242,7 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/
                  if chosen {
                      self.round_rect(cx - widths[i] / 2, top + row_h - self.px(2.5), cx + widths[i] / 2, top + row_h, 0.0, ACCENT);
                  }
-@@ -797,7 +827,7 @@
+@@ -797,7 +827,7 @@ impl Canvas {
              0
          };
          self.indent = page.rows.iter().any(|r| r.kind == RowKind::Item && r.thumb.is_some());
@@ -1114,7 +1251,7 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/
          let rows_h: i32 = heights.iter().sum();
          // The inside photo under the rows: in view when it fits, else when the
          // last button is chosen (the page scrolls to its end).
-@@ -836,7 +866,7 @@
+@@ -836,7 +866,7 @@ impl Canvas {
              // The photo's place, plain, saying there is none (the page keeps
              // its siblings' shape).
              self.round_rect(0, y, w, y + ph, 0.0, BADGE);
@@ -1123,7 +1260,7 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/
          }
          y += lead;
          let mut last_hair = None;
-@@ -856,7 +886,8 @@
+@@ -856,7 +886,8 @@ impl Canvas {
          if let Some(path) = inside {
              let y0 = y + self.px(8.0);
              if self.picture(path, 0, y0, w, y0 + ph, 0.0) {
@@ -1133,7 +1270,7 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/
              }
          }
          // The fades: above when scrolled, below when more follows.
-@@ -879,16 +910,16 @@
+@@ -879,16 +910,16 @@ impl Canvas {
          if let Some(footer) = &page.footer {
              // Two lines at most, 14 units (at 12 it was hard to read on the
              // tilted phone, run 1089).
@@ -1153,7 +1290,7 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/
              let nh = self.px(22.0 + 19.0 * lines.len().min(4) as f32);
              // (Under the title, so the page's name stays readable.)
              let y0 = self.px(TITLE_Y + TITLE_SIZE + 10.0);
-@@ -896,7 +927,7 @@
+@@ -896,7 +927,7 @@ impl Canvas {
              let edge = if page.notice_refused { 0xd9a441 } else { 0x6a6f78 };
              self.outline(x0, y0, x1, y0 + nh, self.px(1.0).max(1), edge, 1.0);
              for (n, line) in lines.iter().take(4).enumerate() {
@@ -1162,7 +1299,7 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/
              }
          }
      }
-@@ -919,14 +950,18 @@
+@@ -919,14 +950,18 @@ impl Canvas {
          }
      }
  
@@ -1184,7 +1321,7 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/
              RowKind::Button => self.px(50.0),
              RowKind::Bar => self.px(44.0),
              RowKind::State => self.px(32.0),
-@@ -937,20 +972,20 @@
+@@ -937,20 +972,20 @@ impl Canvas {
  
      /// Money and counts right-aligned at `right`, the label's room left of it.
      fn value_right(&mut self, right: i32, ty: i32, size: f32, rgb: u32, value: &str) -> i32 {
@@ -1208,7 +1345,7 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/
                  return;
              }
              RowKind::State => {
-@@ -960,7 +995,7 @@
+@@ -960,7 +995,7 @@ impl Canvas {
                      Some(v) => self.value_right(x1, ty, 14.5, VALUE, v),
                      None => x1,
                  };
@@ -1217,7 +1354,7 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/
                  return;
              }
              RowKind::Bar => {
-@@ -970,7 +1005,7 @@
+@@ -970,7 +1005,7 @@ impl Canvas {
                      Some(v) => self.value_right(x1, ty, 14.0, VALUE, v),
                      None => x1,
                  };
@@ -1226,7 +1363,7 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/
                  let (by0, by1) = (y0 + self.px(32.0), y0 + self.px(35.0));
                  self.round_rect(x0, by0, x1, by1, 0.0, BADGE);
                  let fx = x0 + ((x1 - x0) as f32 * row.fill.clamp(0.0, 1.0)).round() as i32;
-@@ -983,11 +1018,11 @@
+@@ -983,11 +1018,11 @@ impl Canvas {
                  // The serif sales line (a heading above it when it has one).
                  let mut ty = y0 + self.px(8.0);
                  if !row.label.is_empty() {
@@ -1241,7 +1378,7 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/
                      ty += self.px(21.0);
                  }
                  return;
-@@ -1008,22 +1043,22 @@
+@@ -1008,22 +1043,22 @@ impl Canvas {
                  let ty = if tall { by0 + self.px(9.0) } else { (by0 + by1) / 2 - self.px(11.0) };
                  let right = match &row.value {
                      Some(v) => {
@@ -1269,7 +1406,7 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/
                          ly += self.px(18.0);
                      }
                  }
-@@ -1064,27 +1099,27 @@
+@@ -1064,27 +1099,27 @@ impl Canvas {
          if let Some(value) = &row.value {
              right = self.value_right(x1, ty + self.px(2.0), 14.5, if chosen { TEXT } else { VALUE }, value);
          } else if row.more {
@@ -1302,7 +1439,7 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/
          }
      }
  
-@@ -1126,19 +1161,6 @@
+@@ -1126,19 +1161,6 @@ fn rgb_to_colorref(rgb: u32) -> u32 {
  }
  
  /// Words of `text` in lines of at most `width` characters.
@@ -1322,10 +1459,11 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/
  
  #[cfg(test)]
  mod tests {
-diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/larp-hle/Cargo.toml /home/user/pm-merge/crates/larp-hle/Cargo.toml
---- a/crates/larp-hle/Cargo.toml	2026-12-14 23:38:29.000000000 +0800
-+++ b/crates/larp-hle/Cargo.toml	2026-12-14 23:59:04.675182000 +0800
-@@ -16,6 +16,7 @@
+diff --git a/crates/larp-hle/Cargo.toml b/crates/larp-hle/Cargo.toml
+index ad5b441..3d9c61b 100644
+--- a/crates/larp-hle/Cargo.toml
++++ b/crates/larp-hle/Cargo.toml
+@@ -16,6 +16,7 @@ larp-formats.workspace = true
  larp-game.workspace = true
  larp-deflate.workspace = true
  larp-opus.workspace = true
@@ -1333,10 +1471,11 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/
  opus-pure.workspace = true
  zlib-rs.workspace = true
  blake3.workspace = true
-diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/larp-hle/src/settings/phoneapp.rs /home/user/pm-merge/crates/larp-hle/src/settings/phoneapp.rs
---- a/crates/larp-hle/src/settings/phoneapp.rs	2026-12-14 23:38:29.000000000 +0800
-+++ b/crates/larp-hle/src/settings/phoneapp.rs	2026-12-14 23:59:04.706445000 +0800
-@@ -20,6 +20,7 @@
+diff --git a/crates/larp-hle/src/settings/phoneapp.rs b/crates/larp-hle/src/settings/phoneapp.rs
+index c061466..94327e6 100644
+--- a/crates/larp-hle/src/settings/phoneapp.rs
++++ b/crates/larp-hle/src/settings/phoneapp.rs
+@@ -20,6 +20,7 @@ mod lotpage;
  use std::time::{Duration, Instant};
  
  use larp_gpu::phonescreen::{self as screen, Page, Row, RowKind};
@@ -1344,7 +1483,7 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/
  
  use super::menu::{BACK, CONFIRM, DOWN, LEFT, NEXT_PAGE, PREV_PAGE, RIGHT, UP};
  use super::shop::{self, Detail};
-@@ -179,15 +180,7 @@
+@@ -179,15 +180,7 @@ fn buttons(key: u32) -> Vec<u32> {
  }
  
  fn money(v: u64) -> String {
@@ -1361,7 +1500,7 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/
  }
  
  fn price_text(key: u32) -> String {
-@@ -202,6 +195,26 @@
+@@ -202,6 +195,26 @@ fn price_text(key: u32) -> String {
      }
  }
  
@@ -1388,7 +1527,7 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/
  /// One action of an item's page: a button (`enabled`) with its label and
  /// price, or a line of state (label, value) for what cannot be done now
  /// (owned, bought, full): no dead buttons.
-@@ -258,17 +271,22 @@
+@@ -258,17 +271,22 @@ fn actions(item: u32) -> Vec<Action> {
              if key == item && (l.tag.is_none() || l.tag == l.button) {
                  continue;
              }
@@ -1418,7 +1557,7 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/
      }
      v
  }
-@@ -294,7 +312,7 @@
+@@ -294,7 +312,7 @@ const FOOT: &str = "PandaMart Private Clients. Discretion is included in the pri
  /// A group's line on the first page: how many are listed, then a dry word
  /// on the kind (the "private broker" voice, owner's choice 2026-12-13).
  fn count_line(group: &str, n: usize) -> String {
@@ -1427,7 +1566,7 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/
          "Private transport" => "Your driver is discreet.",
          "Cars" => "Clean papers, unclear history.",
          "Motorcycles & bicycles" => "Light, quick, forgettable.",
-@@ -309,15 +327,20 @@
+@@ -309,15 +327,20 @@ fn count_line(group: &str, n: usize) -> String {
          "Bodyguards" => "They do not discuss their work.",
          "Bribes" => "Strictly donations.",
          _ => "Available on request.",
@@ -1452,7 +1591,7 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/
      }
  }
  
-@@ -930,7 +953,7 @@
+@@ -930,7 +953,7 @@ fn redraw() {
              return (a.icon && on_home()).then(|| Page { title: "PandaMart".into(), home_icon: true, home_slot, home_selected: selected, ring_off, game_ring: grid, no_badge: grid || dpad(), ..Page::default() });
          }
          let notice = a.notice.as_ref().map(|(t, _)| t.clone());
@@ -1461,7 +1600,7 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/
          if a.lot.open { return Some(lotpage::page(a, cash, notice, notice_refused)); }
          let page = match a.level {
              Level::Home => {
-@@ -940,13 +963,17 @@
+@@ -940,13 +963,17 @@ fn redraw() {
                  let mut rows: Vec<Row> = shown
                      .iter()
                      .map(|&i| &groups[i])
@@ -1482,7 +1621,7 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/
                  }
                  // A tab with one or two groups: a photo across the page and a line
                  // on what the tab is for (run 1092: the page stood mostly empty).
-@@ -959,31 +986,31 @@
+@@ -959,31 +986,31 @@ fn redraw() {
                      .flatten();
                  if a.tab != 0 && (1..=2).contains(&shown.len()) {
                      if let Some(line) = tab_line(TABS[a.tab].0) {
@@ -1523,7 +1662,7 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/
                      tab: a.tab,
                      picture: hero,
                      ..Page::default()
-@@ -991,7 +1018,7 @@
+@@ -991,7 +1018,7 @@ fn redraw() {
              }
              Level::List => {
                  let g = groups.get(a.group)?;
@@ -1532,7 +1671,7 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/
                  rows.extend(g.items.iter().map(|(key, name)| {
                      let live = shop::live(*key);
                      let price = price_text(*key);
-@@ -1000,16 +1027,21 @@
+@@ -1000,16 +1027,21 @@ fn redraw() {
                      let owned = live.tag.clone().filter(|_| price != "Owned").map(|t| voice_word(&t));
                      let thumb = details.iter().find(|d| d.key == *key).and_then(|d| d.picture.clone()).filter(|p| p.exists());
                      // "Yours" faint at the right, not a price.
@@ -1560,7 +1699,7 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/
              }
              Level::Item => {
                  let name = groups.iter().flat_map(|g| &g.items).find(|i| i.0 == a.item).map_or_else(|| title_of(a.item), |i| i.1.clone());
-@@ -1048,7 +1080,7 @@
+@@ -1048,7 +1080,7 @@ fn redraw() {
                  // previous owner.
                  let group_name = d.map_or(String::new(), |d| d.group.clone());
                  let about_lc = about.to_lowercase();
@@ -1569,7 +1708,7 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/
                  // (Not on a bribe's page: its price comes with the asking, on
                  // its button; the catalogue's lent price would mislead.)
                  // (Nor when a fact row says the same: run 1092's Summary read
-@@ -1058,17 +1090,17 @@
+@@ -1058,17 +1090,17 @@ fn redraw() {
                      // "Price" only over money; a count is a state ("0 of 3"
                      // bodyguards hired: on the payroll); "Yours" is a status.
                      let money_like = price.starts_with('$') || matches!(price.as_str(), "Free" | "No charge" | "Price at checkout");
@@ -1591,7 +1730,7 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/
                  }
                  // Buttons first (the cursor's), then the lines of state.
                  let first_button = rows.len();
-@@ -1084,30 +1116,39 @@
+@@ -1084,30 +1116,39 @@ fn redraw() {
                      if value.as_deref().is_some_and(|v| !v.starts_with('$') && about_lc.contains(&v.to_lowercase())) {
                          continue;
                      }
@@ -1638,10 +1777,11 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/
                      notice,
                      notice_refused,
                      money: cash,
-diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/larp-hle/src/settings/shop.rs /home/user/pm-merge/crates/larp-hle/src/settings/shop.rs
---- a/crates/larp-hle/src/settings/shop.rs	2026-12-14 23:38:29.000000000 +0800
-+++ b/crates/larp-hle/src/settings/shop.rs	2026-12-14 23:59:04.735326000 +0800
-@@ -18,6 +18,8 @@
+diff --git a/crates/larp-hle/src/settings/shop.rs b/crates/larp-hle/src/settings/shop.rs
+index 7ec07fd..6e1efa6 100644
+--- a/crates/larp-hle/src/settings/shop.rs
++++ b/crates/larp-hle/src/settings/shop.rs
+@@ -18,6 +18,8 @@ static CATALOG: OnceLock<Vec<Entry>> = OnceLock::new();
  /// The key asked for, with bit 32 set; 0 when nothing is asked.
  static WANT: AtomicU64 = AtomicU64::new(0);
  static STATUS: Mutex<String> = Mutex::new(String::new());
@@ -1650,7 +1790,7 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/
  
  // One poll, including its time, in one atomic load. The ship only reads it
  // during a crossing, so a lost controller must not leave a direction held.
-@@ -122,13 +124,39 @@
+@@ -122,13 +124,39 @@ pub fn wanted() -> Option<u32> {
  
  /// The line under the list becomes `text`, and the menu is drawn again if
  /// it shows the page. Not to be called from inside the menu's own code.
@@ -1691,9 +1831,11 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/
  /// Counts the status lines given (the phone app shows each new one).
  static STATUS_NUMBER: AtomicU64 = AtomicU64::new(0);
  
-diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/larp-i18n/Cargo.toml /home/user/pm-merge/crates/larp-i18n/Cargo.toml
---- a/crates/larp-i18n/Cargo.toml	1970-01-01 07:30:00.000000000 +0730
-+++ b/crates/larp-i18n/Cargo.toml	2026-12-14 23:59:04.764578000 +0800
+diff --git a/crates/larp-i18n/Cargo.toml b/crates/larp-i18n/Cargo.toml
+new file mode 100644
+index 0000000..8da6444
+--- /dev/null
++++ b/crates/larp-i18n/Cargo.toml
 @@ -0,0 +1,13 @@
 +[package]
 +name = "larp-i18n"
@@ -1708,9 +1850,192 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/
 +
 +[lints]
 +workspace = true
-diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/larp-i18n/lang/de-DE.tsv /home/user/pm-merge/crates/larp-i18n/lang/de-DE.tsv
---- a/crates/larp-i18n/lang/de-DE.tsv	1970-01-01 07:30:00.000000000 +0730
-+++ b/crates/larp-i18n/lang/de-DE.tsv	2026-12-14 23:59:16.937058000 +0800
+diff --git a/crates/larp-i18n/README.md b/crates/larp-i18n/README.md
+new file mode 100644
+index 0000000..16d1f11
+--- /dev/null
++++ b/crates/larp-i18n/README.md
+@@ -0,0 +1,175 @@
++# The mod's words in the title's thirteen languages
++
++The title ships thirteen text locales and translates its own text into all of
++them. It never translates ours: the shop page the DLL draws in its window, the
++phone page `larp-gpu` paints, the "Hold Y" lines we put on the HUD are all our
++own strings. This crate carries their translations, one file a language.
++
++| tag | language | tag | language |
++| --- | --- | --- | --- |
++| `en-US` | English | `ru-RU` | Русский |
++| `fr-FR` | Français | `pl-PL` | Polski |
++| `de-DE` | Deutsch | `ko-KR` | 한국어 |
++| `it-IT` | Italiano | `zh-CN` | 简体中文 |
++| `es-ES` | Español (España) | `zh-TW` | 繁體中文 |
++| `es-MX` | Español (Latinoamérica) | `pt-BR` | Português (Brasil) |
++| `pt-PT` | Português (Portugal) | | |
++
++That is the list the launcher's **Game Language** setting offers
++(`launcher/src-tauri/src/config.rs`, `SUPPORTED_GAME_LANGUAGES`) and writes to
++`LARP_GAME_LANGUAGE`; the title itself reads the same locale from
++`GetUserDefaultLocaleName` (the HLE side of that call is in
++`crates/larp-hle/src/modules/kernel.rs`). The shop follows the game, so a
++player who reads the title in German reads the shop in German.
++
++## Which language
++
++`larp-i18n::init` (`apps/phonemod/src/front.rs`, at start) picks, in order:
++
++1. `LARP_PANDAMART_LANG` — this mod only (a translator's or tester's switch),
++2. `LARP_GAME_LANGUAGE` — what the launcher told the game,
++3. the host's locale, the tag the title itself would read,
++4. `en-US`.
++
++## The catalog
++
++One file a language, `lang/<tag>.tsv`, one row a line:
++
++```
++Price	Preis
++Yours	Ihr Eigentum
++{0} of {1}	{0} von {1}
++```
++
++* The key is the **English line**, exactly as the code writes it. A line no
++  catalog has falls back to English, so a half-translated build still reads.
++* Changing an English line invalidates its translations by itself: the key no
++  longer matches, and the row shows up in `missing()` instead of leaving a
++  stale translation in place.
++* `\n` is a line break, `\t` a tab, `\\` a backslash; `#` starts a comment.
++* `{0}`, `{1}`… are filled by `tr_args`/`tr_n`, in any order the language
++  needs. A row whose value holds forms separated by `|` is a plural row:
++  `one|few|many`, as many as the language uses (`tr_n` picks one).
++
++The thirteen files are compiled in (`include_str!`), so a DLL carries its
++languages. A file beside the DLL — `<dll folder>/lang/<tag>.tsv` — is laid
++over the embedded one, so a community can correct or extend lines without a
++build, as `pandamart.ini` does for prices.
++
++## Scripts are not just words
++
++* **Faces.** `Lang::faces(serif)` gives the families to try: Segoe UI for
++  Latin and Cyrillic, Microsoft YaHei UI / Microsoft JhengHei UI / Malgun
++  Gothic for Chinese and Korean (SimSun / PMingLiU / Batang for the serif
++  sales line). The phone page (`crates/larp-gpu/src/phonescreen/page.rs`)
++  sets every string in the page's language; the DLL's character-grid panel
++  (`crates/phonemod-hle/src/overlay.rs`) keeps Consolas where it covers the
++  script and takes a CJK face where it does not.
++* **Wrapping.** The phone page wraps by pixels (`larp_i18n::wrap`, measured
++  with the same GDI font the painter uses, so the height reserved and the
++  lines drawn agree). Chinese and Korean are written without spaces, so those
++  break between characters, and a closing mark may not open a line. The
++  panel's grid wraps by cells (`wrap_columns`), counting a CJK character as
++  two — the old wrapper counted bytes, which cut Chinese into pieces.
++* **Counts.** `num`/`money` group digits the language's way (`1,234,567`,
++  `1.234.567`, `1 234 567`) and `tr_n` picks the plural form
++  (`1 объявление` / `2 объявления` / `5 объявлений`).
++* **No right-to-left work**: none of the thirteen is written right to left.
++
++## The rule that keeps it working
++
++Part of this code reads its own display text back: it compares it, strips a
++prefix from it, splits it on `": "`, or sorts by it. Those comparisons are the
++**state**, and state must stay in one language forever:
++
++| in the code | why it must stay English |
++| --- | --- |
++| `price_text` → `"Owned"`, `"Free"`, `"No charge"`, `"Price at checkout"` | compared all over `phoneapp.rs` (`l.price == "Owned"`, `matches!(…)`) |
++| group names (`"Cars"`, `"Homes"`, `"Empire"`…) | `TABS`, `PHOTO_GROUPS`, `tab_of`, `groups()` order |
++| `Live.tag == Live.button` | "the tag says what the button says": a duplicate is dropped |
++| `about.contains(" is yours")`, `"You own"` | "the text already says it is his" |
++| `line.split_once(": ")`, length limits | short lines of state are told from prose |
++| `strip_prefix("Owned")` | "Owned x2" becomes "Yours x2" |
++| `strip_prefix("Hold Y")` (HUD) | the title's prompts, shortened |
++
++So the translation happens **at the last step**, where a string becomes a
++pixel or a HUD line:
++
++* `price_word` — a price token in the player's words,
++* `group_word` — a group's name for display,
++* `voice_word` — "Owned" said as "Yours", in the player's words,
++* `Page` fields and `Row` labels are translated where they are built
++  (`crates/larp-hle/src/settings/phoneapp.rs`),
++* `overlay::Panel` spans likewise (`crates/phonemod-hle/src/settings/menu.rs`).
++
++When a heuristic above is replaced by a real flag (`Live.owned: bool`), the
++English token can go; until then, translating the token instead of the display
++breaks the page logic.
++
++## API
++
++```rust
++larp_i18n::init(Some(dll_dir), os_tag);   // once, at start; returns Lang
++larp_i18n::current() -> Lang;             // the language being drawn
++
++tr("Buy")                                 // -> String, English if unknown
++tr_args("{0} of {1}", &["3", "12"])       // -> "3 von 12"
++tr_n("1 listing", "{0} listings", 3, &[]) // -> the language's form for 3
++num(1_234_567) / money(11_000)            // -> "1.234.567" / "$11.000"
++
++wrap(text, max_px, &|s| measure(s))       // pixel wrapping, CJK-aware
++wrap_columns(text, 40)                    // grid wrapping, cells
++columns("购买")                            // -> 4
++fit("Coquette D10", 12)                   // -> cut to 12 cells, with …
++```
++
++## Adding a line
++
++1. Write the English line in the code: `tr("Buy")`, `tr_args("{0} of {1}", …)`,
++   or `tr_n("1 listing", "{0} listings", n, …)` for a count.
++2. Add the row to `lang/en-US.tsv` (the English line twice, tab between) and
++   to the twelve others. A row missing from a language falls back to English;
++   `cargo test -p larp-i18n` fails when a language is missing a key or loses a
++   `{n}` placeholder, so the gap cannot ship silently.
++3. `cargo test -p larp-i18n` and, for coverage after a sweep,
++   `scripts/i18n-keys.ps1` (keys the code uses against rows the catalogs have).
++
++## What is covered
++
++Every string the mod shows now passes through this crate, so every one of
++them can be translated. The four places a string becomes the player's:
++
++| Where the words come from | How they reach the reader | Translated |
++|---|---|---|
++| The pages themselves (`tr("Buy")`, `status_args("Paying {0} for the {1}.")`) | `phoneapp.rs`, the DLL panel | all 13 locales |
++| The catalogue's copy (`Detail.name`, `Detail.about`, `Live.lines`, `Live.bars`, `Live.button`, `Live.tag`) | `tr()` at the last metre, in `phoneapp.rs` and `menu.rs` | zh-CN, zh-TW; the rest fall back to English |
++| The shop's notices (`shop::status`, `shop::status_args`) | the line under the list | all 13 locales |
++| The title's HUD prompts (`shophud.rs`, the words `short()` derives) | the title's own prompt text | all 13 locales |
++
++Sentences built out of other sentences carry both halves as keys: the
++place a business pays out ("at its door", "at the bar inside"), the reason a
++charge failed ("not enough money"), the wait in days, and the outer template
++("Hold Y {0} to collect them."). `collect_where_word`, `why` and
++`wait_days_text` hand out the translated half; `tr_args` puts the two together.
++The catalogue is data, not code: 31 `about` lines, the button labels the shop
++builds (`Buy {0}`, `Pay {0}`, `Hire {0}`), and the names the title gives
++garages, businesses and yachts. Names stay as the game writes them — the
++title's own localisations keep brand and place names in Latin script too — so
++they are keys a translator may fill in, not keys this repository fills.
++
++## Not covered yet
++
++1. **The loader's own panel** (`crates/larp-hle/src/settings/menu.rs`, the
++   F10 pages, and `lotpage.rs`). These are the `larp.exe` build's screens; the
++   DLL never compiles them. They would take the same treatment: `tr()` each
++   `span(...)`.
++
++## Testing
++
++`cargo test -p larp-i18n` checks: every locale covers the English manifest and
++nothing else; every placeholder survives translation; the Russian and Polish
++plural rows keep their three forms; the tags map as the title maps them
++(`zh-Hant-HK` → `zh-TW`, `es-419` → `es-MX`, a bare `pt` → `pt-BR`); the
++wrappers honour the box, keep closing marks off a line's start and count CJK
++characters as two cells; the number grouping of each language; the catalog
++parser's escapes, comments and bad rows.
+diff --git a/crates/larp-i18n/lang/de-DE.tsv b/crates/larp-i18n/lang/de-DE.tsv
+new file mode 100644
+index 0000000..ced1611
+--- /dev/null
++++ b/crates/larp-i18n/lang/de-DE.tsv
 @@ -0,0 +1,233 @@
 +# PandaMart — Deutsch (de-DE)
 +# One row a line: the English line <TAB> this language's line.
@@ -1945,9 +2270,11 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/
 +Hold Y   Lift to the deck 4 lobby	Hold Y   Lift to the deck 4 lobby
 +Hold Y   Lift to the cabin corridor	Hold Y   Lift to the cabin corridor
 +Lift	Lift
-diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/larp-i18n/lang/en-US.tsv /home/user/pm-merge/crates/larp-i18n/lang/en-US.tsv
---- a/crates/larp-i18n/lang/en-US.tsv	1970-01-01 07:30:00.000000000 +0730
-+++ b/crates/larp-i18n/lang/en-US.tsv	2026-12-14 23:59:16.948747000 +0800
+diff --git a/crates/larp-i18n/lang/en-US.tsv b/crates/larp-i18n/lang/en-US.tsv
+new file mode 100644
+index 0000000..1e899a1
+--- /dev/null
++++ b/crates/larp-i18n/lang/en-US.tsv
 @@ -0,0 +1,233 @@
 +# PandaMart — English (en-US)
 +# One row a line: the English line <TAB> this language's line.
@@ -2182,9 +2509,11 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/
 +Hold Y   Lift to the deck 4 lobby	Hold Y   Lift to the deck 4 lobby
 +Hold Y   Lift to the cabin corridor	Hold Y   Lift to the cabin corridor
 +Lift	Lift
-diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/larp-i18n/lang/es-ES.tsv /home/user/pm-merge/crates/larp-i18n/lang/es-ES.tsv
---- a/crates/larp-i18n/lang/es-ES.tsv	1970-01-01 07:30:00.000000000 +0730
-+++ b/crates/larp-i18n/lang/es-ES.tsv	2026-12-14 23:59:16.958640000 +0800
+diff --git a/crates/larp-i18n/lang/es-ES.tsv b/crates/larp-i18n/lang/es-ES.tsv
+new file mode 100644
+index 0000000..325c127
+--- /dev/null
++++ b/crates/larp-i18n/lang/es-ES.tsv
 @@ -0,0 +1,233 @@
 +# PandaMart — Español (España) (es-ES)
 +# One row a line: the English line <TAB> this language's line.
@@ -2419,9 +2748,11 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/
 +Hold Y   Lift to the deck 4 lobby	Hold Y   Lift to the deck 4 lobby
 +Hold Y   Lift to the cabin corridor	Hold Y   Lift to the cabin corridor
 +Lift	Lift
-diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/larp-i18n/lang/es-MX.tsv /home/user/pm-merge/crates/larp-i18n/lang/es-MX.tsv
---- a/crates/larp-i18n/lang/es-MX.tsv	1970-01-01 07:30:00.000000000 +0730
-+++ b/crates/larp-i18n/lang/es-MX.tsv	2026-12-14 23:59:17.016206000 +0800
+diff --git a/crates/larp-i18n/lang/es-MX.tsv b/crates/larp-i18n/lang/es-MX.tsv
+new file mode 100644
+index 0000000..9fc5c9b
+--- /dev/null
++++ b/crates/larp-i18n/lang/es-MX.tsv
 @@ -0,0 +1,233 @@
 +# PandaMart — Español (Latinoamérica) (es-MX)
 +# One row a line: the English line <TAB> this language's line.
@@ -2656,9 +2987,11 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/
 +Hold Y   Lift to the deck 4 lobby	Hold Y   Lift to the deck 4 lobby
 +Hold Y   Lift to the cabin corridor	Hold Y   Lift to the cabin corridor
 +Lift	Lift
-diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/larp-i18n/lang/fr-FR.tsv /home/user/pm-merge/crates/larp-i18n/lang/fr-FR.tsv
---- a/crates/larp-i18n/lang/fr-FR.tsv	1970-01-01 07:30:00.000000000 +0730
-+++ b/crates/larp-i18n/lang/fr-FR.tsv	2026-12-14 23:59:16.907755000 +0800
+diff --git a/crates/larp-i18n/lang/fr-FR.tsv b/crates/larp-i18n/lang/fr-FR.tsv
+new file mode 100644
+index 0000000..f75eaab
+--- /dev/null
++++ b/crates/larp-i18n/lang/fr-FR.tsv
 @@ -0,0 +1,233 @@
 +# PandaMart — Français (fr-FR)
 +# One row a line: the English line <TAB> this language's line.
@@ -2893,9 +3226,11 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/
 +Hold Y   Lift to the deck 4 lobby	Hold Y   Lift to the deck 4 lobby
 +Hold Y   Lift to the cabin corridor	Hold Y   Lift to the cabin corridor
 +Lift	Lift
-diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/larp-i18n/lang/it-IT.tsv /home/user/pm-merge/crates/larp-i18n/lang/it-IT.tsv
---- a/crates/larp-i18n/lang/it-IT.tsv	1970-01-01 07:30:00.000000000 +0730
-+++ b/crates/larp-i18n/lang/it-IT.tsv	2026-12-14 23:59:16.917997000 +0800
+diff --git a/crates/larp-i18n/lang/it-IT.tsv b/crates/larp-i18n/lang/it-IT.tsv
+new file mode 100644
+index 0000000..5217ffb
+--- /dev/null
++++ b/crates/larp-i18n/lang/it-IT.tsv
 @@ -0,0 +1,233 @@
 +# PandaMart — Italiano (it-IT)
 +# One row a line: the English line <TAB> this language's line.
@@ -3130,9 +3465,11 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/
 +Hold Y   Lift to the deck 4 lobby	Hold Y   Lift to the deck 4 lobby
 +Hold Y   Lift to the cabin corridor	Hold Y   Lift to the cabin corridor
 +Lift	Lift
-diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/larp-i18n/lang/ko-KR.tsv /home/user/pm-merge/crates/larp-i18n/lang/ko-KR.tsv
---- a/crates/larp-i18n/lang/ko-KR.tsv	1970-01-01 07:30:00.000000000 +0730
-+++ b/crates/larp-i18n/lang/ko-KR.tsv	2026-12-14 23:59:16.968453000 +0800
+diff --git a/crates/larp-i18n/lang/ko-KR.tsv b/crates/larp-i18n/lang/ko-KR.tsv
+new file mode 100644
+index 0000000..55dfdea
+--- /dev/null
++++ b/crates/larp-i18n/lang/ko-KR.tsv
 @@ -0,0 +1,233 @@
 +# PandaMart — 한국어 (ko-KR)
 +# One row a line: the English line <TAB> this language's line.
@@ -3367,9 +3704,11 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/
 +Hold Y   Lift to the deck 4 lobby	Hold Y   Lift to the deck 4 lobby
 +Hold Y   Lift to the cabin corridor	Hold Y   Lift to the cabin corridor
 +Lift	Lift
-diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/larp-i18n/lang/pl-PL.tsv /home/user/pm-merge/crates/larp-i18n/lang/pl-PL.tsv
---- a/crates/larp-i18n/lang/pl-PL.tsv	1970-01-01 07:30:00.000000000 +0730
-+++ b/crates/larp-i18n/lang/pl-PL.tsv	2026-12-14 23:59:16.927408000 +0800
+diff --git a/crates/larp-i18n/lang/pl-PL.tsv b/crates/larp-i18n/lang/pl-PL.tsv
+new file mode 100644
+index 0000000..7ac9d02
+--- /dev/null
++++ b/crates/larp-i18n/lang/pl-PL.tsv
 @@ -0,0 +1,233 @@
 +# PandaMart — Polski (pl-PL)
 +# One row a line: the English line <TAB> this language's line.
@@ -3604,9 +3943,11 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/
 +Hold Y   Lift to the deck 4 lobby	Hold Y   Lift to the deck 4 lobby
 +Hold Y   Lift to the cabin corridor	Hold Y   Lift to the cabin corridor
 +Lift	Lift
-diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/larp-i18n/lang/pt-BR.tsv /home/user/pm-merge/crates/larp-i18n/lang/pt-BR.tsv
---- a/crates/larp-i18n/lang/pt-BR.tsv	1970-01-01 07:30:00.000000000 +0730
-+++ b/crates/larp-i18n/lang/pt-BR.tsv	2026-12-14 23:59:16.978212000 +0800
+diff --git a/crates/larp-i18n/lang/pt-BR.tsv b/crates/larp-i18n/lang/pt-BR.tsv
+new file mode 100644
+index 0000000..138065e
+--- /dev/null
++++ b/crates/larp-i18n/lang/pt-BR.tsv
 @@ -0,0 +1,233 @@
 +# PandaMart — Português (Brasil) (pt-BR)
 +# One row a line: the English line <TAB> this language's line.
@@ -3841,9 +4182,11 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/
 +Hold Y   Lift to the deck 4 lobby	Hold Y   Lift to the deck 4 lobby
 +Hold Y   Lift to the cabin corridor	Hold Y   Lift to the cabin corridor
 +Lift	Lift
-diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/larp-i18n/lang/pt-PT.tsv /home/user/pm-merge/crates/larp-i18n/lang/pt-PT.tsv
---- a/crates/larp-i18n/lang/pt-PT.tsv	1970-01-01 07:30:00.000000000 +0730
-+++ b/crates/larp-i18n/lang/pt-PT.tsv	2026-12-14 23:59:17.006203000 +0800
+diff --git a/crates/larp-i18n/lang/pt-PT.tsv b/crates/larp-i18n/lang/pt-PT.tsv
+new file mode 100644
+index 0000000..640c1a0
+--- /dev/null
++++ b/crates/larp-i18n/lang/pt-PT.tsv
 @@ -0,0 +1,233 @@
 +# PandaMart — Português (Portugal) (pt-PT)
 +# One row a line: the English line <TAB> this language's line.
@@ -4078,9 +4421,11 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/
 +Hold Y   Lift to the deck 4 lobby	Hold Y   Lift to the deck 4 lobby
 +Hold Y   Lift to the cabin corridor	Hold Y   Lift to the cabin corridor
 +Lift	Lift
-diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/larp-i18n/lang/ru-RU.tsv /home/user/pm-merge/crates/larp-i18n/lang/ru-RU.tsv
---- a/crates/larp-i18n/lang/ru-RU.tsv	1970-01-01 07:30:00.000000000 +0730
-+++ b/crates/larp-i18n/lang/ru-RU.tsv	2026-12-14 23:59:16.997127000 +0800
+diff --git a/crates/larp-i18n/lang/ru-RU.tsv b/crates/larp-i18n/lang/ru-RU.tsv
+new file mode 100644
+index 0000000..849cf5f
+--- /dev/null
++++ b/crates/larp-i18n/lang/ru-RU.tsv
 @@ -0,0 +1,233 @@
 +# PandaMart — Русский (ru-RU)
 +# One row a line: the English line <TAB> this language's line.
@@ -4315,9 +4660,11 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/
 +Hold Y   Lift to the deck 4 lobby	Hold Y   Lift to the deck 4 lobby
 +Hold Y   Lift to the cabin corridor	Hold Y   Lift to the cabin corridor
 +Lift	Lift
-diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/larp-i18n/lang/zh-CN.tsv /home/user/pm-merge/crates/larp-i18n/lang/zh-CN.tsv
---- a/crates/larp-i18n/lang/zh-CN.tsv	1970-01-01 07:30:00.000000000 +0730
-+++ b/crates/larp-i18n/lang/zh-CN.tsv	2026-12-14 23:59:16.987728000 +0800
+diff --git a/crates/larp-i18n/lang/zh-CN.tsv b/crates/larp-i18n/lang/zh-CN.tsv
+new file mode 100644
+index 0000000..7d41bc0
+--- /dev/null
++++ b/crates/larp-i18n/lang/zh-CN.tsv
 @@ -0,0 +1,233 @@
 +# PandaMart — 简体中文 (zh-CN)
 +# One row a line: the English line <TAB> this language's line.
@@ -4552,9 +4899,11 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/
 +Hold Y   Lift to the deck 4 lobby	按住 Y   电梯到 4 层前厅
 +Hold Y   Lift to the cabin corridor	按住 Y   电梯到船舱走廊
 +Lift	电梯
-diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/larp-i18n/lang/zh-TW.tsv /home/user/pm-merge/crates/larp-i18n/lang/zh-TW.tsv
---- a/crates/larp-i18n/lang/zh-TW.tsv	1970-01-01 07:30:00.000000000 +0730
-+++ b/crates/larp-i18n/lang/zh-TW.tsv	2026-12-14 23:59:17.025456000 +0800
+diff --git a/crates/larp-i18n/lang/zh-TW.tsv b/crates/larp-i18n/lang/zh-TW.tsv
+new file mode 100644
+index 0000000..8d5109b
+--- /dev/null
++++ b/crates/larp-i18n/lang/zh-TW.tsv
 @@ -0,0 +1,233 @@
 +# PandaMart — 繁體中文 (zh-TW)
 +# One row a line: the English line <TAB> this language's line.
@@ -4789,188 +5138,11 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/
 +Hold Y   Lift to the deck 4 lobby	按住 Y   電梯到 4 層前廳
 +Hold Y   Lift to the cabin corridor	按住 Y   電梯到船艙走廊
 +Lift	電梯
-diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/larp-i18n/README.md /home/user/pm-merge/crates/larp-i18n/README.md
---- a/crates/larp-i18n/README.md	1970-01-01 07:30:00.000000000 +0730
-+++ b/crates/larp-i18n/README.md	2026-12-14 23:59:04.786090000 +0800
-@@ -0,0 +1,175 @@
-+# The mod's words in the title's thirteen languages
-+
-+The title ships thirteen text locales and translates its own text into all of
-+them. It never translates ours: the shop page the DLL draws in its window, the
-+phone page `larp-gpu` paints, the "Hold Y" lines we put on the HUD are all our
-+own strings. This crate carries their translations, one file a language.
-+
-+| tag | language | tag | language |
-+| --- | --- | --- | --- |
-+| `en-US` | English | `ru-RU` | Русский |
-+| `fr-FR` | Français | `pl-PL` | Polski |
-+| `de-DE` | Deutsch | `ko-KR` | 한국어 |
-+| `it-IT` | Italiano | `zh-CN` | 简体中文 |
-+| `es-ES` | Español (España) | `zh-TW` | 繁體中文 |
-+| `es-MX` | Español (Latinoamérica) | `pt-BR` | Português (Brasil) |
-+| `pt-PT` | Português (Portugal) | | |
-+
-+That is the list the launcher's **Game Language** setting offers
-+(`launcher/src-tauri/src/config.rs`, `SUPPORTED_GAME_LANGUAGES`) and writes to
-+`LARP_GAME_LANGUAGE`; the title itself reads the same locale from
-+`GetUserDefaultLocaleName` (the HLE side of that call is in
-+`crates/larp-hle/src/modules/kernel.rs`). The shop follows the game, so a
-+player who reads the title in German reads the shop in German.
-+
-+## Which language
-+
-+`larp-i18n::init` (`apps/phonemod/src/front.rs`, at start) picks, in order:
-+
-+1. `LARP_PANDAMART_LANG` — this mod only (a translator's or tester's switch),
-+2. `LARP_GAME_LANGUAGE` — what the launcher told the game,
-+3. the host's locale, the tag the title itself would read,
-+4. `en-US`.
-+
-+## The catalog
-+
-+One file a language, `lang/<tag>.tsv`, one row a line:
-+
-+```
-+Price	Preis
-+Yours	Ihr Eigentum
-+{0} of {1}	{0} von {1}
-+```
-+
-+* The key is the **English line**, exactly as the code writes it. A line no
-+  catalog has falls back to English, so a half-translated build still reads.
-+* Changing an English line invalidates its translations by itself: the key no
-+  longer matches, and the row shows up in `missing()` instead of leaving a
-+  stale translation in place.
-+* `\n` is a line break, `\t` a tab, `\\` a backslash; `#` starts a comment.
-+* `{0}`, `{1}`… are filled by `tr_args`/`tr_n`, in any order the language
-+  needs. A row whose value holds forms separated by `|` is a plural row:
-+  `one|few|many`, as many as the language uses (`tr_n` picks one).
-+
-+The thirteen files are compiled in (`include_str!`), so a DLL carries its
-+languages. A file beside the DLL — `<dll folder>/lang/<tag>.tsv` — is laid
-+over the embedded one, so a community can correct or extend lines without a
-+build, as `pandamart.ini` does for prices.
-+
-+## Scripts are not just words
-+
-+* **Faces.** `Lang::faces(serif)` gives the families to try: Segoe UI for
-+  Latin and Cyrillic, Microsoft YaHei UI / Microsoft JhengHei UI / Malgun
-+  Gothic for Chinese and Korean (SimSun / PMingLiU / Batang for the serif
-+  sales line). The phone page (`crates/larp-gpu/src/phonescreen/page.rs`)
-+  sets every string in the page's language; the DLL's character-grid panel
-+  (`crates/phonemod-hle/src/overlay.rs`) keeps Consolas where it covers the
-+  script and takes a CJK face where it does not.
-+* **Wrapping.** The phone page wraps by pixels (`larp_i18n::wrap`, measured
-+  with the same GDI font the painter uses, so the height reserved and the
-+  lines drawn agree). Chinese and Korean are written without spaces, so those
-+  break between characters, and a closing mark may not open a line. The
-+  panel's grid wraps by cells (`wrap_columns`), counting a CJK character as
-+  two — the old wrapper counted bytes, which cut Chinese into pieces.
-+* **Counts.** `num`/`money` group digits the language's way (`1,234,567`,
-+  `1.234.567`, `1 234 567`) and `tr_n` picks the plural form
-+  (`1 объявление` / `2 объявления` / `5 объявлений`).
-+* **No right-to-left work**: none of the thirteen is written right to left.
-+
-+## The rule that keeps it working
-+
-+Part of this code reads its own display text back: it compares it, strips a
-+prefix from it, splits it on `": "`, or sorts by it. Those comparisons are the
-+**state**, and state must stay in one language forever:
-+
-+| in the code | why it must stay English |
-+| --- | --- |
-+| `price_text` → `"Owned"`, `"Free"`, `"No charge"`, `"Price at checkout"` | compared all over `phoneapp.rs` (`l.price == "Owned"`, `matches!(…)`) |
-+| group names (`"Cars"`, `"Homes"`, `"Empire"`…) | `TABS`, `PHOTO_GROUPS`, `tab_of`, `groups()` order |
-+| `Live.tag == Live.button` | "the tag says what the button says": a duplicate is dropped |
-+| `about.contains(" is yours")`, `"You own"` | "the text already says it is his" |
-+| `line.split_once(": ")`, length limits | short lines of state are told from prose |
-+| `strip_prefix("Owned")` | "Owned x2" becomes "Yours x2" |
-+| `strip_prefix("Hold Y")` (HUD) | the title's prompts, shortened |
-+
-+So the translation happens **at the last step**, where a string becomes a
-+pixel or a HUD line:
-+
-+* `price_word` — a price token in the player's words,
-+* `group_word` — a group's name for display,
-+* `voice_word` — "Owned" said as "Yours", in the player's words,
-+* `Page` fields and `Row` labels are translated where they are built
-+  (`crates/larp-hle/src/settings/phoneapp.rs`),
-+* `overlay::Panel` spans likewise (`crates/phonemod-hle/src/settings/menu.rs`).
-+
-+When a heuristic above is replaced by a real flag (`Live.owned: bool`), the
-+English token can go; until then, translating the token instead of the display
-+breaks the page logic.
-+
-+## API
-+
-+```rust
-+larp_i18n::init(Some(dll_dir), os_tag);   // once, at start; returns Lang
-+larp_i18n::current() -> Lang;             // the language being drawn
-+
-+tr("Buy")                                 // -> String, English if unknown
-+tr_args("{0} of {1}", &["3", "12"])       // -> "3 von 12"
-+tr_n("1 listing", "{0} listings", 3, &[]) // -> the language's form for 3
-+num(1_234_567) / money(11_000)            // -> "1.234.567" / "$11.000"
-+
-+wrap(text, max_px, &|s| measure(s))       // pixel wrapping, CJK-aware
-+wrap_columns(text, 40)                    // grid wrapping, cells
-+columns("购买")                            // -> 4
-+fit("Coquette D10", 12)                   // -> cut to 12 cells, with …
-+```
-+
-+## Adding a line
-+
-+1. Write the English line in the code: `tr("Buy")`, `tr_args("{0} of {1}", …)`,
-+   or `tr_n("1 listing", "{0} listings", n, …)` for a count.
-+2. Add the row to `lang/en-US.tsv` (the English line twice, tab between) and
-+   to the twelve others. A row missing from a language falls back to English;
-+   `cargo test -p larp-i18n` fails when a language is missing a key or loses a
-+   `{n}` placeholder, so the gap cannot ship silently.
-+3. `cargo test -p larp-i18n` and, for coverage after a sweep,
-+   `scripts/i18n-keys.ps1` (keys the code uses against rows the catalogs have).
-+
-+## What is covered
-+
-+Every string the mod shows now passes through this crate, so every one of
-+them can be translated. The four places a string becomes the player's:
-+
-+| Where the words come from | How they reach the reader | Translated |
-+|---|---|---|
-+| The pages themselves (`tr("Buy")`, `status_args("Paying {0} for the {1}.")`) | `phoneapp.rs`, the DLL panel | all 13 locales |
-+| The catalogue's copy (`Detail.name`, `Detail.about`, `Live.lines`, `Live.bars`, `Live.button`, `Live.tag`) | `tr()` at the last metre, in `phoneapp.rs` and `menu.rs` | zh-CN, zh-TW; the rest fall back to English |
-+| The shop's notices (`shop::status`, `shop::status_args`) | the line under the list | all 13 locales |
-+| The title's HUD prompts (`shophud.rs`, the words `short()` derives) | the title's own prompt text | all 13 locales |
-+
-+Sentences built out of other sentences carry both halves as keys: the
-+place a business pays out ("at its door", "at the bar inside"), the reason a
-+charge failed ("not enough money"), the wait in days, and the outer template
-+("Hold Y {0} to collect them."). `collect_where_word`, `why` and
-+`wait_days_text` hand out the translated half; `tr_args` puts the two together.
-+The catalogue is data, not code: 31 `about` lines, the button labels the shop
-+builds (`Buy {0}`, `Pay {0}`, `Hire {0}`), and the names the title gives
-+garages, businesses and yachts. Names stay as the game writes them — the
-+title's own localisations keep brand and place names in Latin script too — so
-+they are keys a translator may fill in, not keys this repository fills.
-+
-+## Not covered yet
-+
-+1. **The loader's own panel** (`crates/larp-hle/src/settings/menu.rs`, the
-+   F10 pages, and `lotpage.rs`). These are the `larp.exe` build's screens; the
-+   DLL never compiles them. They would take the same treatment: `tr()` each
-+   `span(...)`.
-+
-+## Testing
-+
-+`cargo test -p larp-i18n` checks: every locale covers the English manifest and
-+nothing else; every placeholder survives translation; the Russian and Polish
-+plural rows keep their three forms; the tags map as the title maps them
-+(`zh-Hant-HK` → `zh-TW`, `es-419` → `es-MX`, a bare `pt` → `pt-BR`); the
-+wrappers honour the box, keep closing marks off a line's start and count CJK
-+characters as two cells; the number grouping of each language; the catalog
-+parser's escapes, comments and bad rows.
-diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/larp-i18n/src/lib.rs /home/user/pm-merge/crates/larp-i18n/src/lib.rs
---- a/crates/larp-i18n/src/lib.rs	1970-01-01 07:30:00.000000000 +0730
-+++ b/crates/larp-i18n/src/lib.rs	2026-12-14 23:59:05.099485000 +0800
+diff --git a/crates/larp-i18n/src/lib.rs b/crates/larp-i18n/src/lib.rs
+new file mode 100644
+index 0000000..9c365a9
+--- /dev/null
++++ b/crates/larp-i18n/src/lib.rs
 @@ -0,0 +1,566 @@
 +//! The mod's own words in the title's thirteen text languages.
 +//!
@@ -5538,9 +5710,11 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/
 +        assert_eq!(pick_form("одна форма", Category::Few), "одна форма");
 +    }
 +}
-diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/larp-i18n/src/number.rs /home/user/pm-merge/crates/larp-i18n/src/number.rs
---- a/crates/larp-i18n/src/number.rs	1970-01-01 07:30:00.000000000 +0730
-+++ b/crates/larp-i18n/src/number.rs	2026-12-14 23:59:05.123492000 +0800
+diff --git a/crates/larp-i18n/src/number.rs b/crates/larp-i18n/src/number.rs
+new file mode 100644
+index 0000000..6e57c97
+--- /dev/null
++++ b/crates/larp-i18n/src/number.rs
 @@ -0,0 +1,66 @@
 +//! Counts and money as each language writes them: `1,234,567` in English,
 +//! `1.234.567` in German, `1 234 567` in Russian.
@@ -5608,9 +5782,11 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/
 +        assert_eq!(group(1_000, Lang::DeDe), "1.000");
 +    }
 +}
-diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/larp-i18n/src/plural.rs /home/user/pm-merge/crates/larp-i18n/src/plural.rs
---- a/crates/larp-i18n/src/plural.rs	1970-01-01 07:30:00.000000000 +0730
-+++ b/crates/larp-i18n/src/plural.rs	2026-12-14 23:59:05.143891000 +0800
+diff --git a/crates/larp-i18n/src/plural.rs b/crates/larp-i18n/src/plural.rs
+new file mode 100644
+index 0000000..f14653a
+--- /dev/null
++++ b/crates/larp-i18n/src/plural.rs
 @@ -0,0 +1,92 @@
 +//! The counts a language needs its own word for: Russian and Polish keep
 +//! three (one, few, many), French counts zero with one, Chinese and Korean
@@ -5704,9 +5880,11 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/
 +        assert_eq!(category(Lang::KoKr, 1), Category::Other);
 +    }
 +}
-diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/larp-i18n/src/wrap.rs /home/user/pm-merge/crates/larp-i18n/src/wrap.rs
---- a/crates/larp-i18n/src/wrap.rs	1970-01-01 07:30:00.000000000 +0730
-+++ b/crates/larp-i18n/src/wrap.rs	2026-12-14 23:59:05.164651000 +0800
+diff --git a/crates/larp-i18n/src/wrap.rs b/crates/larp-i18n/src/wrap.rs
+new file mode 100644
+index 0000000..95538c8
+--- /dev/null
++++ b/crates/larp-i18n/src/wrap.rs
 @@ -0,0 +1,278 @@
 +//! Lines for a box of pixels.
 +//!
@@ -5986,9 +6164,11 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/
 +        assert_eq!(wrap("a\n\nb", 100, &measure), ["a", "", "b"]);
 +    }
 +}
-diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/larp-i18n/tests/lang.rs /home/user/pm-merge/crates/larp-i18n/tests/lang.rs
---- a/crates/larp-i18n/tests/lang.rs	1970-01-01 07:30:00.000000000 +0730
-+++ b/crates/larp-i18n/tests/lang.rs	2026-12-14 23:59:05.193228000 +0800
+diff --git a/crates/larp-i18n/tests/lang.rs b/crates/larp-i18n/tests/lang.rs
+new file mode 100644
+index 0000000..6af60e6
+--- /dev/null
++++ b/crates/larp-i18n/tests/lang.rs
 @@ -0,0 +1,90 @@
 +//! The catalogs the DLL carries: every language covers the English
 +//! manifest, keeps its placeholders where English has them, and holds no
@@ -6080,10 +6260,11 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/
 +        }
 +    }
 +}
-diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/phonemod-gpu/Cargo.toml /home/user/pm-merge/crates/phonemod-gpu/Cargo.toml
---- a/crates/phonemod-gpu/Cargo.toml	2026-12-14 23:38:29.000000000 +0800
-+++ b/crates/phonemod-gpu/Cargo.toml	2026-12-14 23:59:05.218040000 +0800
-@@ -9,6 +9,7 @@
+diff --git a/crates/phonemod-gpu/Cargo.toml b/crates/phonemod-gpu/Cargo.toml
+index 3d19fc6..b748560 100644
+--- a/crates/phonemod-gpu/Cargo.toml
++++ b/crates/phonemod-gpu/Cargo.toml
+@@ -9,6 +9,7 @@ publish.workspace = true
  
  [dependencies]
  windows = { workspace = true, features = ["Win32_Graphics_Gdi"] }
@@ -6091,10 +6272,11 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/
  zlib-rs.workspace = true
  
  [lints]
-diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/phonemod-hle/Cargo.toml /home/user/pm-merge/crates/phonemod-hle/Cargo.toml
---- a/crates/phonemod-hle/Cargo.toml	2026-12-14 23:38:29.000000000 +0800
-+++ b/crates/phonemod-hle/Cargo.toml	2026-12-14 23:59:05.243594000 +0800
-@@ -9,6 +9,7 @@
+diff --git a/crates/phonemod-hle/Cargo.toml b/crates/phonemod-hle/Cargo.toml
+index 50ff1ea..e158d2b 100644
+--- a/crates/phonemod-hle/Cargo.toml
++++ b/crates/phonemod-hle/Cargo.toml
+@@ -9,6 +9,7 @@ publish.workspace = true
  
  [dependencies]
  larp_gpu = { path = "../phonemod-gpu", package = "phonemod-gpu" }
@@ -6102,10 +6284,11 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/
  tracing.workspace = true
  windows = { workspace = true, features = ["Win32_Graphics_Direct3D", "Win32_Graphics_Direct3D12", "Win32_Graphics_Dxgi_Common"] }
  windows-sys = { workspace = true, features = [
-diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/phonemod-hle/src/overlay.rs /home/user/pm-merge/crates/phonemod-hle/src/overlay.rs
---- a/crates/phonemod-hle/src/overlay.rs	2026-12-14 23:38:29.000000000 +0800
-+++ b/crates/phonemod-hle/src/overlay.rs	2026-12-14 23:59:05.274558000 +0800
-@@ -92,6 +92,17 @@
+diff --git a/crates/phonemod-hle/src/overlay.rs b/crates/phonemod-hle/src/overlay.rs
+index 79f1a70..a8d8f39 100644
+--- a/crates/phonemod-hle/src/overlay.rs
++++ b/crates/phonemod-hle/src/overlay.rs
+@@ -92,6 +92,17 @@ pub(crate) fn start() {
      let _ = std::thread::Builder::new().name("phonemod overlay".into()).spawn(window_thread);
  }
  
@@ -6123,7 +6306,7 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/
  const CELL_W: i32 = 11;
  const CELL_H: i32 = 24;
  const PAD: i32 = 12;
-@@ -235,7 +246,7 @@
+@@ -235,7 +246,7 @@ pub fn render_cells(panel: &Panel, cell_w: i32, cell_h: i32) -> (i32, i32, Vec<u
                  }
              }
          }
@@ -6132,9 +6315,10 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/
          let font = CreateFontW(-(cell_h - 6), 0, 0, 0, 400, 0, 0, 0, 0, 0, 0, 5, 0, face.as_ptr());
          let old_font = SelectObject(dc, font);
          SetBkMode(dc, TRANSPARENT as i32);
-diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/phonemod-hle/src/settings/menu.rs /home/user/pm-merge/crates/phonemod-hle/src/settings/menu.rs
---- a/crates/phonemod-hle/src/settings/menu.rs	2026-12-14 23:38:29.000000000 +0800
-+++ b/crates/phonemod-hle/src/settings/menu.rs	2026-12-14 23:59:05.301931000 +0800
+diff --git a/crates/phonemod-hle/src/settings/menu.rs b/crates/phonemod-hle/src/settings/menu.rs
+index 89634d3..b8e778b 100644
+--- a/crates/phonemod-hle/src/settings/menu.rs
++++ b/crates/phonemod-hle/src/settings/menu.rs
 @@ -6,6 +6,8 @@
  use std::sync::Mutex;
  use std::time::{Duration, Instant};
@@ -6144,7 +6328,7 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/
  use super::{phoneapp, shop};
  
  // Moving off the extra grid slot can require a short path of d-pad
-@@ -110,12 +112,13 @@
+@@ -110,12 +112,13 @@ fn show_hint() {
      let line = if phoneapp::on_home() && !phoneapp::is_open() {
          Some("Y   PandaMart".to_owned())
      } else if shop::phone() {
@@ -6161,7 +6345,7 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/
          }
          None => overlay::hide(),
      }
-@@ -239,7 +242,8 @@
+@@ -239,7 +242,8 @@ fn act_on(m: &mut Menu, act: u32) {
              && let Some(&e) = m.at.checked_sub(1).and_then(|i| list.get(i))
          {
              shop::want(e.key);
@@ -6171,7 +6355,7 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/
          }
          return;
      }
-@@ -272,53 +276,39 @@
+@@ -272,53 +276,39 @@ fn row(band: Band, spans: Vec<Span>) -> Row {
      Row { band, spans }
  }
  
@@ -6234,124 +6418,11 @@ diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/crates/
 +    rows.push(row(Band::Plain, vec![span(1, tr("Up/Down move   A buy or change   B close"), Tone::Dim)]));
      overlay::show(Panel { columns: COLUMNS, rows });
  }
-diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/I18N.md /home/user/pm-merge/I18N.md
---- a/I18N.md	1970-01-01 07:30:00.000000000 +0730
-+++ b/I18N.md	2026-12-14 23:59:24.129604000 +0800
-@@ -0,0 +1,111 @@
-+# PandaMart in the player's language
-+
-+PandaMart's phone app, its HUD prompts, its notices and its DLL panel draw every
-+line from one catalog: `crates/larp-i18n/lang/<tag>.tsv`. A line that has no row
-+for the player's language shows in English, so a partly translated catalog is
-+safe to ship.
-+
-+The catalog covers the thirteen locales the launcher offers for the game — the
-+same list `launcher/src-tauri/src/config.rs` keeps in `SUPPORTED_GAME_LANGUAGES`:
-+
-+    en-US  fr-FR  de-DE  it-IT  es-ES  es-MX  pt-BR  pt-PT  ru-RU  pl-PL  ko-KR  zh-CN  zh-TW
-+
-+## Which language is used
-+
-+`crates/larp-i18n/src/lib.rs` picks, first match first:
-+
-+1. `LARP_PANDAMART_LANG` — a tag (`de-DE`), for trying a line without changing the system locale.
-+2. `LARP_GAME_LANGUAGE` — the override larp already reads in `kernel.rs`.
-+3. The Windows user locale (`GetUserDefaultLocaleName`), read once at `init`.
-+4. `en-US`.
-+
-+A tag the catalog has no file for falls back to `en-US`. A file beside the DLL
-+(`lang/<tag>.tsv`) overrides the built-in rows of that language, so a translator
-+can fix a line without a rebuild.
-+
-+## English is the key
-+
-+Most lines in this mod are also state. `price_text()` answers `"Owned"`,
-+`"Free"` or `"Price at checkout"` and callers compare it with `==` and `match`;
-+`"Cars"`, `"Homes"` and `"Empire"` are keys of `TABS`, `PHOTO_GROUPS` and
-+`tab_of()`; the HUD reads `"Hold Y"`, `" is yours"` and `": "` off a line to
-+decide what it asks for. Translating those would break the comparisons.
-+
-+So the rule is: **a token stays English everywhere, and is translated in the
-+last metre** — where the string is put on the screen:
-+
-+- `phoneapp.rs` — `Detail.name` / `about`, `Live.lines` / `bars` / `button` /
-+  `tag`, the state labels, `Back`, `Page.title`
-+- `shop.rs` — `status_args` / `set_status` keep the English line beside the
-+  shown one (`status_english()`, which still answers "was the payment
-+  refused?"), so a translated line never changes a decision
-+- `phonemod-hle/src/settings/menu.rs` — the panel's names, labels and status
-+- `page.rs` — every cell a `Canvas` draws
-+- `shophud.rs` — the prompt's action word, the objective line and the notices
-+  (`shown()`; the English line stays the key and the lift's "Hold Y" prefix
-+  stays parseable)
-+
-+That keeps the English line as the catalog key: 228 rows per language, the
-+English file being the manifest (`en-US.tsv`, key = value).
-+
-+## Fonts and wrapping
-+
-+The panel and the phone screen used to ask GDI for `Consolas`, `Segoe UI` and
-+`Georgia` with `DEFAULT_CHARSET`, which drops the glyphs a Chinese or Korean
-+line needs. `Lang::faces(serif)` now picks a family per script — 微软雅黑 / 黑体
-+for `zh-CN`, 微軟正黑體 / 細明體 for `zh-TW`, Malgun Gothic for `ko-KR`, the old
-+faces for Latin and Cyrillic.
-+
-+`wrap()` counts pixels, `wrap_columns()` counts columns, and both keep the CJK
-+line-start rules (，。）」 never start a line). `page.rs` used to break on
-+spaces only, which overflows for Chinese; `menu.rs` used `len()`, which counts
-+bytes (one Chinese character is three).
-+
-+## Numbers and plurals
-+
-+`num()` groups digits the way the locale does: `1,234,567` for en-US, de-DE,
-+it-IT, es-ES and pt-BR; `1 234 567` (U+00A0) for fr-FR, ru-RU, pl-PL and pt-PT.
-+`money()` keeps the `$` sign, as the game does.
-+
-+`tr_n(one, other, n, rest)` holds Russian and Polish three-form counts in one
-+row: `1|2|5` forms separated by `|`, picked by `plural::category()`.
-+
-+## Adding or fixing a line
-+
-+1. Add the English line as the key to `en-US.tsv` (tab, then the same line).
-+2. Add the row to `lang/<tag>.tsv` for every language. A line left as the
-+   English text is a line a translator still has to do — that is visible on
-+   purpose.
-+3. `scripts/i18n-keys.ps1` lists the literals the code passes to
-+   `tr` / `tr_args` / `tr_n` and exits 1 when one has no row in `en-US.tsv`.
-+4. `cargo test -p larp-i18n` checks that every language has the same rows, that
-+   placeholders survive (`{0}` never becomes `{1}`), and that the forms Russian
-+   and Polish need are there.
-+
-+`{0}`, `{1}` … are the arguments of `tr_args`; `\n` and `\t` are written escaped
-+in a row. A row may not start with a space: the loader trims it.
-+
-+## What is translated today
-+
-+- The app: tabs, groups, photo groups, every card, every detail page, the foot
-+  line, the state labels, the buttons (`Buy {0}`, `Hire {0}`, `Pay {0}` …).
-+- The catalog of vehicles, homes, businesses, the empire, yachts, the cruise
-+  ship, guards and bribes — names, prices, descriptions.
-+- The HUD: prompts, notices, the lift line, wanted level, distance to the marker.
-+- The DLL panel: the shop page, the list, the status line.
-+- The cruise ship's lifts (`promenade`, `deck 4 lobby`, `cabin corridor`) and
-+  their lines.
-+
-+## What is not
-+
-+The F10 panel of the loader (`crates/larp-hle/src/settings/menu.rs`,
-+`lotpage.rs`) belongs to `larp.exe`, which this DLL does not build; the
-+launcher's own UI is separate again (`launcher/src/i18n.ts`).
-+
-+## Trying it
-+
-+    set LARP_PANDAMART_LANG=de-DE
-+    vodka.exe
-+
-+`crates/larp-i18n/tests/lang.rs` and the unit tests of `wrap.rs`, `number.rs`
-+and `plural.rs` run without the game.
-diff -ruN '--exclude=.git' '--exclude=target' '--exclude=out' /tmp/w/pub/scripts/i18n-keys.ps1 /home/user/pm-merge/scripts/i18n-keys.ps1
---- a/scripts/i18n-keys.ps1	1970-01-01 07:30:00.000000000 +0730
-+++ b/scripts/i18n-keys.ps1	2026-12-14 23:59:05.322862000 +0800
+diff --git a/scripts/i18n-keys.ps1 b/scripts/i18n-keys.ps1
+new file mode 100644
+index 0000000..486e9bf
+--- /dev/null
++++ b/scripts/i18n-keys.ps1
 @@ -0,0 +1,78 @@
 +#requires -Version 5.1
 +
