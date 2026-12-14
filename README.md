@@ -15,6 +15,10 @@ You need your own copy of the game. No game files are included. NVIDIA DLSS is n
 
 This build is VODKA v0.7.0 by skuza with PandaMart built in. Like VODKA, it writes the NVIDIA driver settings for the game at each start; `README.txt` says how to undo that.
 
+## Drop-in DLL for stock VODKA
+
+`PandaMartDLL` is PandaMart as a plugin for an unchanged VODKA v0.7.0 with Native mods enabled. Copy its `mods` folder beside `vodka.exe` and follow `PandaMartDLL/README.txt`. Its source is `PandaMartDLL/source.zip` (commit 547b594). It does not change driver settings. It is a local test build: use a separate VODKA installation from the ready-to-run edition above, and back up your saves first.
+
 ## What was tested
 
 One game run through the package's own launcher on one PC (RTX 5080, Xbox controller): the phone opened with its photos, a house was bought for the exact price, the game saved and closed cleanly. Other PCs, keyboard and mouse, and PlayStation controllers are untested.
