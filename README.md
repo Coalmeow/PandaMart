@@ -1,34 +1,40 @@
-# PandaMart v2.1
+# PandaMart v3
 Money buys everything.
 
 PandaMart is a phone app for story mode, offline. It sells vehicles, garages, homes, businesses, a drug empire, yachts, a cruise ship, guards and bribes.
 
 [View the showcase](https://leering.github.io/PandaMart/)
 
-## [Download PandaMart v2.1](https://github.com/Leering/PandaMart/archive/refs/tags/v2.1.zip)
+## [Download PandaMart v3](https://github.com/Leering/PandaMart/archive/refs/tags/v3.zip)
 
 Use stock [VODKA](https://github.com/skuza-oss/vodka) with Native mods enabled. This DLL was tested with VODKA v0.7.0 and game build 1794606036 in offline story mode.
 
 1. Close the game and back up your saves and configuration.
-2. If you're upgrading, move `phonemod-v2.dll` and any older PandaMart plugins (`phonemod.dll` or `phonemod.asi`) out of your mods folders. Keep `phonemod-saves` and any custom `pandamart.ini`.
-3. Unpack the ZIP. Copy `PandaMartDLL/mods` beside `vodka.exe` and let the folders merge. Choose **Skip** if asked to replace your custom `pandamart.ini`. Keep only `phonemod-v2.1.dll` enabled for PandaMart.
-4. Load story mode, open the phone and press **Y** on its home screen.
+2. If you're upgrading, move `phonemod-v2.1.dll`, `phonemod-v2.dll` and other PandaMart plugins (`phonemod.dll` or `phonemod.asi`) out of your mods folders. Keep `phonemod-saves` and any custom `pandamart.ini`.
+3. Unpack the ZIP. Copy `PandaMartDLL/mods` beside `vodka.exe` and let the folders merge. Choose **Skip** if asked to replace your custom `pandamart.ini`. Keep only `phonemod-v3.dll` enabled for PandaMart.
+4. Load story mode and open the phone. Select the **PandaMart** icon with the D-pad and press **A**. You can also press **Y** on the home screen.
 
 [Installation and troubleshooting](PandaMartDLL/README.txt) covers older saves and the standalone ViceHook conflict. The old ready-to-run edition already includes PandaMart. Installing the DLL there can load the mod twice.
 
 You need your own game and VODKA installation. The package includes no game, VODKA or NVIDIA binaries. The DLL leaves driver settings alone.
 
-## Phone display fix in v2.1
+## What changed in v3
+
+**Phone grid.** PandaMart keeps its native icon and follows its position when another app takes a slot. When the DLL detects VISE at startup, it leaves the five shared phone functions available to VISE. We tested opening the native icon twice with the D-pad and A on stock VODKA in shared mode. Running both mods together still needs confirmation.
+
+**Palmer Fishing Dock.** Local La Polilla Negra members treat the owner as friendly at the dock. Leaving restores their usual behavior. Existing owners get the change automatically. Police and mission characters are excluded.
+
+## Using VISE
+
+Leave the grid icon enabled. Remove any old `LARP_SHOP_PHONE_GRIDAPP=0` line in `mods/phonemod.ini`. If VISE loads late, add `PHONEMOD_VISE=1` to that file to select shared mode at startup. Leave the optional VISE native tracer off in this mode.
+
+Look for `native app via script events` in `phonemod.log` and `game ui phone: ready` in `vise.log`. If either phone app fails to open, save both logs from the same launch before restarting. Include your VODKA and VISE versions when reporting the problem.
+
+## Phone display fix included from v2.1
 
 Switching tabs could briefly put a second, upright copy of PandaMart over the phone. The app now keeps the page on the phone while the next tab loads. The backup window still opens if the phone display stops updating.
 
 If you previously added `PHONEMOD_WINDOW` to `phonemod.ini`, remove that line to restore automatic switching. Even `PHONEMOD_WINDOW=0` forces the separate window.
-
-## If VISE reports `game ui phone: unavailable`
-
-Keep the PandaMart icon enabled. Save `vise.log` and `phonemod.log` from the same launch before restarting. The warning describes VISE's phone features. It can appear even after removing standalone ViceHook.
-
-If PandaMart's icon is missing or won't open, close the game and test with PandaMart as the only enabled mod in stock VODKA. Check that you can select the icon and open the app. If it works alone, include both logs from the failed launch and your mod versions when reporting the conflict.
 
 ## Vehicle fixes included from v2
 
@@ -39,7 +45,7 @@ If you already paid for a missing vehicle, check **My Vehicles → Garage** befo
 
 ## Source and licences
 
-[Download the matching source](PandaMartDLL/source.zip) for build `2ad6c62`, including build scripts and shaders. [SHA-256 checksums](PandaMartDLL/SHA256SUMS.txt) cover the packaged files.
+[Download the matching source](PandaMartDLL/source.zip) for build `c7e3a69`, including build scripts and shaders. [SHA-256 checksums](PandaMartDLL/SHA256SUMS.txt) cover the packaged files.
 
 - Leering holds the 2026 copyright on PandaMart's own files and licenses them under the MIT licence.
 - VODKA, larp and VIctory use GPL-3.0-or-later. The combined work is covered by the GPL.

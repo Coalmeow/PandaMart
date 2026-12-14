@@ -1,16 +1,25 @@
-PandaMart v2.1 | Phone display fix
-Test build for VODKA 0.7.0 and game build 1794606036
+PandaMart v3 | Phone grid and Palmer Fishing Dock
+VODKA 0.7.0 and game build 1794606036
 Offline story mode only
 
-Version 2.1 fixes a second PandaMart screen that could flash over the
-phone when you switched tabs. It includes the vehicle and garage fixes
-from v2.
+PandaMart keeps its selectable phone icon. When it detects vise_core.dll
+at startup, it leaves five shared phone functions available to VISE.
+The icon follows its grid position when another app takes a slot.
+
+At Palmer Fishing Dock, local La Polilla Negra members treat the owner
+as friendly while nearby. Leaving the property restores their usual
+behavior. This applies to existing owners without another purchase.
+Police and mission characters are excluded.
+
+The shared phone mode was tested on stock VODKA. Running both mods
+together still needs confirmation. If you use VISE, see the notes below.
 
 Install the DLL
 
 Close the game and back up your configuration and save files.
-If you are upgrading, move phonemod-v2.dll and any older PandaMart
-plugins such as phonemod.dll or phonemod.asi out of your mods folders.
+Move older PandaMart plugins out of your mods folders, including
+phonemod-v2.1.dll, phonemod-v2.dll, phonemod.dll, phonemod.asi and
+any preview build.
 Keep your phonemod-saves folder.
 If you changed prices, choose Skip when asked to replace pandamart.ini.
 
@@ -18,13 +27,31 @@ Use stock VODKA with Native mods enabled. Copy the mods folder from
 this package beside vodka.exe. Allow the two mods folders to merge.
 These three items belong together.
 
-    mods\phonemod-v2.1.dll
+    mods\phonemod-v3.dll
     mods\pandamart.ini
     mods\catalog\
 
 Keep only one copy of the plugin enabled.
 Check an older phonemod.ini for LARP_SHOP=0 or PHONEMOD_PHONE_SCREEN=0
 if the phone app does not appear.
+
+Check the icon
+
+Open your phone. Use the D-pad to select PandaMart and press A. Close
+the phone and try again. Remove any old LARP_SHOP_PHONE_GRIDAPP=0 line
+from mods\phonemod.ini before testing.
+
+VISE
+
+If VISE loads late, add PHONEMOD_VISE=1 to mods\phonemod.ini to select
+the shared phone mode at startup. Create the file if needed. Leave the
+optional VISE native tracer off when using this mode. It needs the same
+script events. Remove the line to return to automatic detection.
+
+Check for "native app via script events" in phonemod.log and
+"game ui phone: ready" in vise.log. If either app fails, save both
+logs from the same launch before restarting. Include your VODKA
+and VISE versions.
 
 If the DLL loads but the phone app is missing
 
@@ -56,7 +83,7 @@ stick clicks. Loading this DLL there can run the mod twice.
 The DLL does not change driver settings. No driver files are supplied.
 Press L3 and R3 together for the game's Focus action. F10 opens settings.
 
-Open your phone and press Y on the home screen for PandaMart.
+You can also open PandaMart with Y on the phone home screen.
 Use the D-pad to move, A to choose and B to go back.
 
 Vehicle delivery
