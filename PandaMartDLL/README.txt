@@ -1,22 +1,47 @@
-PandaMart | Private transport and household services
-Local test build for VODKA 0.7.0 and game build 1794606036
+PandaMart v2 | Vehicle delivery and garage fixes
+Test build for VODKA 0.7.0 and game build 1794606036
 Offline story mode only
 
 Install the DLL
 
 Close the game and back up your configuration and save files.
+If you are upgrading, move any older phonemod.dll or phonemod.asi
+out of your mods folders first. Keep your phonemod-saves folder.
+If you changed prices, choose Skip when asked to replace pandamart.ini.
+
 Use stock VODKA with Native mods enabled. Copy the mods folder from
 this package beside vodka.exe. Allow the two mods folders to merge.
 These three items belong together.
 
-    mods\phonemod.dll
+    mods\phonemod-v2.dll
     mods\pandamart.ini
     mods\catalog\
 
-Keep one copy of the plugin. Move any earlier phonemod.asi out of your
-mods folders. If you have custom prices, merge them into pandamart.ini.
+Keep only one copy of the plugin enabled.
 Check an older phonemod.ini for LARP_SHOP=0 or PHONEMOD_PHONE_SCREEN=0
 if the phone app does not appear.
+
+If the DLL loads but the phone app is missing
+
+PandaMart runs through VODKA Native mods. It needs neither VISE nor
+ViceHook. Look in the current launch's phonemod.log for PLAYER_PED_ID
+and "not detoured" on the same line. That warning means the phone app
+could not start. It does not identify the other mod on its own.
+
+If you have VISE and a separate mods\ViceHook.dll, close the game.
+For a test, disable only that standalone copy in VODKA's Mods tab.
+Keep VISE's own compatibility DLL in place. Other mods may depend on
+the standalone copy. Keep track of the setting so you can restore it.
+
+Start story mode again. Check the new phonemod.log for "shop probe: on"
+and "world: began". Open the phone and press Y. Check that your other
+mods still work. If the app is still missing, try PandaMart as the only
+native mod on a separate stock VODKA install.
+
+VISE added its own bridge in 0.5.0. Version 0.5.2 can defer to a
+standalone copy that was already running. See the release notes at
+https://github.com/letilav0/VISE/releases/tag/v0.5.0
+https://github.com/letilav0/VISE/releases/tag/v0.5.2
 
 Switching from the older PandaMart edition
 Use a separate stock VODKA installation. Keep your original files as a
@@ -28,6 +53,18 @@ Press L3 and R3 together for the game's Focus action. F10 opens settings.
 
 Open your phone and press Y on the home screen for PandaMart.
 Use the D-pad to move, A to choose and B to go back.
+
+Vehicle delivery
+
+PandaMart checks for a free space in a garage you own before you pay.
+If you already paid for a missing vehicle, avoid buying it again. Compare
+the Owned count on the PandaMart listing with My Vehicles under Garage.
+If they disagree, save a screenshot of each screen for a bug report.
+This update does not move old orders into new garages.
+
+If your Coquette D10 arrives without wheels and a front bumper, stay near
+it for a few seconds. The DLL applies a factory setup to your car only
+when it matches the known missing parts. The paint and plate can change.
 
 Private transport
 
