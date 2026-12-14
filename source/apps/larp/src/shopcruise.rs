@@ -432,7 +432,7 @@ pub(crate) unsafe fn buy_tick(image: usize, original: usize) {
     }
     crate::shophome::ask_save();
     tracing::info!("cruise: bought for {} (cash {} -> {})", money(i64::from(price())), money(o.before), money(o.after));
-    menu::status(format!("Bought the cruise ship for {}. It waits south of Fisher Island. Press Go aboard on this page to go to it.", money(i64::from(price()))));
+    menu::status(format!("The cruise ship is now yours, for {}. She waits south of Fisher Island. Press Go aboard on this page to go to her.", money(i64::from(price()))));
 }
 
 // ---------------------------------------------------------------------------

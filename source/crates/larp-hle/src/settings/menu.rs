@@ -847,7 +847,7 @@ fn shop_act(s: &mut State, act: u32) {
         if act & CONFIRM != 0 {
             if let Some(&e) = m.shop_at.checked_sub(1).and_then(|i| list.get(i)) {
                 shop::want(e.key);
-                m.note = Some(format!("{}: asked for.", shop::shown(e)));
+                m.note = Some(format!("{}: requested.", shop::shown(e)));
             }
         }
         return;
@@ -961,7 +961,7 @@ fn title_bar(page: usize) -> Row {
     let mut title = vec![span(1, "Settings", Tone::Heading)];
     // (PandaMart's Vehicles tab makes the row 11 columns longer.)
     let mut column = if pages() > PAGE_COUNT { 30 } else { 42 };
-    for (i, name) in ["Picture", "Untested", "Controls", "Vehicles"].iter().take(pages()).enumerate() {
+    for (i, name) in ["Picture", "Untested", "Controls", "PandaMart"].iter().take(pages()).enumerate() {
         let tone = if i == page { Tone::Value } else { Tone::Dim };
         let text = if i == page {
             format!("[{name}]")
@@ -1155,7 +1155,7 @@ fn show_shop(s: &State) {
     rows.push(row(
         Band::Plain,
         vec![
-            span(1, "Vehicles, garages, homes, businesses, the empire.", Tone::Dim),
+            span(1, "PandaMart Private Clients. Every listing on one page.", Tone::Dim),
             span(WHEN_AT + 6, format!("{}/{}", at, list.len()), Tone::Dim),
         ],
     ));
@@ -1163,10 +1163,10 @@ fn show_shop(s: &State) {
     for slot in 0..VISIBLE {
         let selected = m.shop_top + slot == at;
         if m.shop_top + slot == 0 {
-            let value = if shop::free() { "free (where the game allows it)" } else { "the game's price" };
+            let value = if shop::free() { "no charge, where the game allows it" } else { "the game's price" };
             rows.push(row(
                 if selected { Band::Selected } else { Band::Plain },
-                vec![span(LABEL_AT, "Price", if selected { Tone::Heading } else { Tone::Text }), span(VALUE_AT, value, Tone::Value)],
+                vec![span(LABEL_AT, "Pricing", if selected { Tone::Heading } else { Tone::Text }), span(VALUE_AT, value, Tone::Value)],
             ));
             continue;
         }
@@ -1176,7 +1176,7 @@ fn show_shop(s: &State) {
         };
         let mut spans = vec![span(LABEL_AT, shop::shown(e), if selected { Tone::Heading } else { Tone::Text })];
         if selected && m.shop_sure {
-            spans.push(span(VALUE_AT, "A again buys it, anything else cancels", Tone::Value));
+            spans.push(span(VALUE_AT, "Press A again to buy; anything else cancels", Tone::Value));
         }
         rows.push(row(if selected { Band::Selected } else { Band::Plain }, spans));
     }

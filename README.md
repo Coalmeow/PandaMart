@@ -21,7 +21,7 @@ One game run through the package's own launcher on one PC (RTX 5080, Xbox contro
 
 ## Source and licences
 
-`source/` is the complete source of the exact build in `PandaMart-for-VODKA` (commit 1b153bb), with build scripts and shader sources.
+`source/` is the complete source of the exact build in `PandaMart-for-VODKA` (commit 27cae90), with build scripts and shader sources.
 
 - PandaMart's own files: MIT, Copyright (c) 2026 Leering. Do what you like with them; keep the credit.
 - VODKA, larp and VIctory: GPL-3.0-or-later. The program as a whole is covered by the GPL.

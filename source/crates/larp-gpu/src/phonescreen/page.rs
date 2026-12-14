@@ -108,6 +108,10 @@ pub struct Page {
     /// LB and RB at the row's ends say which buttons change it.
     pub tabs: Vec<String>,
     pub tab: usize,
+    /// The small green line above the title ("Listing 3 of 9 · Homes").
+    pub kicker: Option<String>,
+    /// What the back mark goes back to, beside it ("Homes"); none: the mark alone.
+    pub back_to: Option<String>,
 }
 
 /// The screen's width in units: every length below is in these (320 makes
@@ -291,19 +295,40 @@ pub fn banner_rows(width: u32, height: u32) -> (u32, u32) {
     (0, h)
 }
 
-const BACKGROUND: u32 = 0x16181e;
-const HEADER: u32 = 0x22252d;
-const CARD: u32 = 0x2b2f38;
-const CARD_CHOSEN: u32 = 0x353a45;
-const RING: u32 = 0xf2f3f5;
-const TEXT: u32 = 0xf2f4f7;
-const SOFT: u32 = 0xaeb3bd;
-const DIM: u32 = 0x8a909c;
-const BADGE: u32 = 0x1c1f26;
-const ACCENT: u32 = 0x58d1bf;
-const BUTTON: u32 = 0x2f8f80;
-const CHIP: u32 = 0x121419;
-const NOTICE: u32 = 0x0f1114;
+// The "private broker" look (owner's choice, 2026-12-13; phone-mod\design\ui-rework\mock.html section a):
+// a near-black page, rows split by hairlines, titles in a serif, one green.
+const BACKGROUND: u32 = 0x0b0c0f;
+/// Titles and the chosen row's text.
+const TEXT: u32 = 0xffffff;
+/// Values and names not chosen.
+const VALUE: u32 = 0xeceef2;
+/// The serif sales line.
+const PITCH: u32 = 0xd7dae0;
+/// Labels, the header.
+const SOFT: u32 = 0xb9bec8;
+/// Count lines, the footer, "Yours", disabled rows.
+const DIM: u32 = 0x80868f;
+/// The one accent: the kicker, the chosen tab's line, the chosen row's edge, the Buy bar.
+const ACCENT: u32 = 0x3fae6a;
+/// Text on the green bar.
+const ON_ACCENT: u32 = 0x03160a;
+/// Hairlines: white at this share over the background.
+const HAIR: f32 = 0.16;
+/// A photo's place while it loads, and a bar's empty part.
+const BADGE: u32 = 0x1a1c21;
+/// A bar's filled part (not green: the green is for what A does).
+const FILL: u32 = 0x9aa0aa;
+const NOTICE: u32 = 0x15171c;
+const SERIF: &str = "Georgia";
+const SANS: &str = "Segoe UI";
+/// The page's side margin, the header's line, the kicker, the title (units).
+const MARGIN: f32 = 20.0;
+const HEAD_Y: f32 = 11.0;
+const KICK_Y: f32 = 31.0;
+const TITLE_Y: f32 = 50.0;
+const TITLE_SIZE: f32 = 27.0;
+/// The panda mark before the first page's title: its centre and radius (units).
+const MARK: (f32, f32, f32) = (MARGIN + 13.0, TITLE_Y + 17.0, 13.0);
 
 /// The page drawn at `width` x `height`: RGBA rows top to bottom.
 pub fn draw(page: &Page, width: u32, height: u32) -> Vec<[u8; 4]> {
@@ -324,9 +349,9 @@ pub fn draw_on(page: &Page, width: u32, height: u32, base: Option<&[[u8; 4]]>) -
     if page.home_icon {
         panda(&mut px, width, height, HOME_SLOT.0 * s, HOME_SLOT.1 * s, HOME_SLOT.2 * s, badge_colour());
     } else if page.title_mark && !page.banner {
-        // In the header, left of the title (units of UNITS across).
+        // Before the serif title (units of UNITS across).
         let u = width as f32 / UNITS;
-        panda(&mut px, width, height, 51.0 * u, 27.0 * u, 12.0 * u, badge_colour());
+        panda(&mut px, width, height, MARK.0 * u, MARK.1 * u, MARK.2 * u, badge_colour());
     }
     // The title's ring taken off the slot its cursor stays on: each pixel
     // of the ring's room becomes the picture's pixel just outside it on the
@@ -638,50 +663,56 @@ impl Canvas {
             return;
         }
         self.round_rect(0, 0, w, h, 0.0, BACKGROUND);
-        // The header: back mark, title in the middle.
-        let header = self.px(54.0);
-        self.round_rect(0, 0, w, header, 0.0, HEADER);
-        if page.back {
-            self.text(self.px(16.0), self.px(11.0), 24.0, 400, "Segoe UI", TEXT, "\u{2039}", self.px(30.0), 0);
-        }
-        self.shrink = 0.66;
-        if let Some(m) = &page.money {
-            // The title left of the middle, the money on the right.
-            let font = self.font(13.0, 600, "Segoe UI Semibold");
-            let mw = self.measure(font, m);
-            // SAFETY: the font made just above.
-            unsafe {
-                let _ = DeleteObject(font.into());
+        let margin = self.px(MARGIN);
+        // The header line: the back mark and where it goes, the money on the right.
+        let money_w = match &page.money {
+            Some(m) => {
+                let font = self.font(14.0, 400, SANS);
+                let mw = self.measure(font, m);
+                // SAFETY: the font made just above.
+                unsafe {
+                    let _ = DeleteObject(font.into());
+                }
+                self.text(w - margin, self.px(HEAD_Y), 14.0, 400, SANS, SOFT, m, mw + 4, 2);
+                mw
             }
-            let left = self.px(if page.title_mark { 70.0 } else { 40.0 });
-            let title_max = w - left - mw - self.px(26.0);
-            self.text(left, self.px(15.0), 17.0, 600, "Segoe UI Semibold", TEXT, &page.title, title_max, 0);
-            self.text(w - self.px(14.0), self.px(18.0), 13.0, 600, "Segoe UI Semibold", SOFT, m, mw + 4, 2);
-        } else {
-            let title_max = w - self.px(100.0);
-            self.text(w / 2, self.px(15.0), 17.0, 600, "Segoe UI Semibold", TEXT, &page.title, title_max, 1);
+            None => 0,
+        };
+        if page.back {
+            let back = match &page.back_to {
+                Some(to) => format!("\u{2039}  {to}"),
+                None => "\u{2039}".to_owned(),
+            };
+            self.text(margin, self.px(HEAD_Y), 14.0, 400, SANS, SOFT, &back, (w - 2 * margin - money_w - self.px(12.0)).max(self.px(30.0)), 0);
         }
+        // The kicker (green) and the title (serif). A long name gets smaller
+        // (to 60 %) before it is cut.
+        if let Some(k) = &page.kicker {
+            // (14 units: at 12 it was hard to read on the tilted phone, run 1089.)
+            self.text(margin, self.px(KICK_Y), 14.0, 400, SANS, ACCENT, k, w - 2 * margin, 0);
+        }
+        let title_x = if page.title_mark { self.px(MARK.0 + MARK.2 + 9.0) } else { margin };
+        self.shrink = 0.6;
+        self.text(title_x, self.px(TITLE_Y), TITLE_SIZE, 400, SERIF, TEXT, &page.title, w - margin - title_x, 0);
         self.shrink = 0.78;
-        let mut y = header + self.px(10.0);
-        let margin = self.px(12.0);
-        // The tab row: the names spread between "LB" and "RB", the chosen
-        // one in the text colour over an accent bar, the others dim.
+        let mut y = self.px(TITLE_Y + TITLE_SIZE + 12.0);
+        // The tabs: plain words, the chosen one white over a green line; LB
+        // and RB faint at the ends.
         if !page.tabs.is_empty() {
-            let row_h = self.px(30.0);
-            let top = header;
-            self.round_rect(0, top, w, top + row_h, 0.0, HEADER);
+            let row_h = self.px(28.0);
+            let top = y - self.px(4.0);
             // (Run 765: at 11 units with 26 for each hint "Businesses" was cut.)
             let hint = self.px(14.0);
-            self.text(self.px(4.0), top + self.px(9.0), 8.5, 600, "Segoe UI Semibold", DIM, "LB", hint, 0);
-            self.text(w - self.px(4.0), top + self.px(9.0), 8.5, 600, "Segoe UI Semibold", DIM, "RB", hint, 2);
+            self.text(self.px(4.0), top + self.px(8.0), 8.5, 400, SANS, DIM, "LB", hint, 0);
+            self.text(w - self.px(4.0), top + self.px(8.0), 8.5, 400, SANS, DIM, "RB", hint, 2);
             let (x0, x1) = (self.px(18.0), w - self.px(18.0));
             // The largest type at which all the names fit with a gap between
             // them; each name's cell as wide as the name, the room left shared.
             let gap = self.px(6.0);
-            let mut size = 13.0;
+            let mut size = 13.5;
             let mut widths: Vec<i32>;
             loop {
-                let font = self.font(size, 600, "Segoe UI Semibold");
+                let font = self.font(size, 400, SANS);
                 widths = page.tabs.iter().map(|t| self.measure(font, t)).collect();
                 // SAFETY: the font made just above.
                 unsafe {
@@ -699,35 +730,35 @@ impl Canvas {
                 let cell = widths[i] + spare;
                 let cx = x + cell / 2;
                 let chosen = i == page.tab;
-                let rgb = if chosen { TEXT } else { DIM };
-                self.text(cx, top + self.px(15.0 - size * 0.55), size, 600, "Segoe UI Semibold", rgb, name, cell + gap, 1);
+                self.text(cx, top + self.px(14.0 - size * 0.55), size, 400, SANS, if chosen { TEXT } else { DIM }, name, cell + gap, 1);
                 if chosen {
-                    self.round_rect(cx - widths[i] / 2 - self.px(2.0), top + row_h - self.px(3.0), cx + widths[i] / 2 + self.px(2.0), top + row_h, 1.5, ACCENT);
+                    self.round_rect(cx - widths[i] / 2, top + row_h - self.px(2.5), cx + widths[i] / 2, top + row_h, 0.0, ACCENT);
                 }
                 x += cell;
             }
-            y = top + row_h + self.px(10.0);
+            self.hairline(0, w, top + row_h);
+            y = top + row_h + self.px(4.0);
         }
-        // The picture, 16:9, the width of the cards.
+        // The photo: edge to edge, square corners. One that cannot be read
+        // takes no room (no empty photo box).
         if let Some(path) = &page.picture {
-            let ph = ((w - 2 * margin) as f32 * 9.0 / 16.0) as i32;
-            self.round_rect(margin, y, w - margin, y + ph, self.px(12.0) as f32, CARD);
-            if !self.picture(path, margin, y, w - margin, y + ph, self.px(12.0) as f32) {
-                let caption = page.no_picture.clone().unwrap_or_else(|| "No photo yet".into());
-                self.text(w / 2, y + ph / 2 - self.px(8.0), 13.0, 400, "Segoe UI", DIM, &caption, w - 4 * margin, 1);
+            let ph = (w as f32 * 0.5) as i32;
+            self.round_rect(0, y, w, y + ph, 0.0, BADGE);
+            if self.picture(path, 0, y, w, y + ph, 0.0) {
+                y += ph + self.px(10.0);
+            } else {
+                self.round_rect(0, y, w, y + ph, 0.0, BACKGROUND);
             }
-            y += ph + self.px(10.0);
         }
         // The rows: heights, then the first shown so the chosen one is in view.
         let heights: Vec<i32> = page.rows.iter().map(|r| self.row_height(r)).collect();
-        let gap = self.px(8.0);
-        let bottom = h - self.px(if page.footer.is_some() { 34.0 } else { 12.0 });
+        let bottom = h - self.px(if page.footer.is_some() { 50.0 } else { 10.0 });
         let room = bottom - y;
         let mut first = 0;
         if let Some(chosen) = page.chosen.filter(|&c| c < page.rows.len()) {
             // Scroll down until the chosen row (and a little after) fits.
             loop {
-                let used: i32 = heights[first..=chosen].iter().map(|v| v + gap).sum();
+                let used: i32 = heights[first..=chosen].iter().sum();
                 let next = heights.get(chosen + 1).map_or(0, |v| v / 2);
                 if used + next <= room || first == chosen {
                     break;
@@ -735,191 +766,237 @@ impl Canvas {
                 first += 1;
             }
         }
+        let mut last_hair = None;
         for (i, row) in page.rows.iter().enumerate().skip(first) {
             let rh = heights[i];
             if y + rh > bottom {
                 break;
             }
             self.row(row, page.chosen == Some(i), margin, y, w - margin, y + rh);
-            y += rh + gap;
+            if matches!(row.kind, RowKind::Item | RowKind::State | RowKind::Bar) {
+                last_hair = Some(y + rh);
+            }
+            y += rh;
         }
-        // The second picture under the rows, if there is room for it.
+        // A closing hairline under the last row of a list or of facts.
+        if let Some(yh) = last_hair.filter(|&yh| yh == y) {
+            self.hairline(margin, w - margin, yh);
+        }
+        // The second photo (a home's inside) under the rows, if there is room.
         if let Some(path) = &page.picture2 {
-            let ph = ((w - 2 * margin) as f32 * 9.0 / 16.0) as i32;
-            let y0 = y + self.px(4.0);
-            if y0 + ph <= bottom {
-                self.round_rect(margin, y0, w - margin, y0 + ph, self.px(12.0) as f32, CARD);
-                self.picture(path, margin, y0, w - margin, y0 + ph, self.px(12.0) as f32);
-                self.round_rect(margin + self.px(8.0), y0 + self.px(8.0), margin + self.px(64.0), y0 + self.px(28.0), self.px(10.0) as f32, CHIP);
-                self.text(margin + self.px(36.0), y0 + self.px(10.0), 12.0, 600, "Segoe UI Semibold", TEXT, "Inside", self.px(54.0), 1);
+            let ph = (w as f32 * 0.5) as i32;
+            let y0 = y + self.px(8.0);
+            if y0 + ph <= bottom && self.picture(path, 0, y0, w, y0 + ph, 0.0) {
+                self.text(margin, y0 + self.px(6.0), 12.0, 400, SANS, TEXT, "Inside", w / 2, 0);
             }
         }
         if let Some(footer) = &page.footer {
-            self.text(w / 2, h - self.px(28.0), 12.0, 400, "Segoe UI", DIM, footer, w - 2 * margin, 1);
+            // Two lines at most, 14 units (at 12 it was hard to read on the
+            // tilted phone, run 1089).
+            let lines = wrap_words(footer, 40);
+            let n = lines.len().min(2) as f32;
+            for (i, line) in lines.iter().take(2).enumerate() {
+                self.text(margin, h - self.px(10.0 + 18.0 * (n - i as f32)), 14.0, 400, SANS, 0x9aa0aa, line, w - 2 * margin, 0);
+            }
         }
         if let Some(notice) = &page.notice {
-            // A banner over the top of the page, as the phone's own notices.
+            // A plain box over the top of the page, as the phone's own notices.
             let (x0, x1) = (self.px(10.0), w - self.px(10.0));
-            let lines = wrap_words(notice, 44);
-            let nh = self.px(22.0 + 18.0 * lines.len().min(4) as f32);
-            let y0 = self.px(62.0);
-            self.round_rect(x0, y0, x1, y0 + nh, self.px(14.0) as f32, NOTICE);
-            let edge = if page.notice_refused { 0xd9a441 } else { 0x2a2e36 };
-            self.round_ring(x0, y0, x1, y0 + nh, self.px(14.0) as f32, self.px(1.0).max(1) as f32, edge);
+            let lines = wrap_words(notice, 42);
+            let nh = self.px(22.0 + 19.0 * lines.len().min(4) as f32);
+            // (Under the title, so the page's name stays readable.)
+            let y0 = self.px(TITLE_Y + TITLE_SIZE + 10.0);
+            self.round_rect(x0, y0, x1, y0 + nh, 0.0, NOTICE);
+            let edge = if page.notice_refused { 0xd9a441 } else { 0x6a6f78 };
+            self.outline(x0, y0, x1, y0 + nh, self.px(1.0).max(1), edge, 1.0);
             for (n, line) in lines.iter().take(4).enumerate() {
-                self.text(x0 + self.px(14.0), y0 + self.px(10.0 + 18.0 * n as f32), 13.5, 400, "Segoe UI", TEXT, line, x1 - x0 - self.px(28.0), 0);
+                self.text(x0 + self.px(12.0), y0 + self.px(10.0 + 19.0 * n as f32), 14.0, 400, SANS, TEXT, line, x1 - x0 - self.px(24.0), 0);
             }
+        }
+    }
+
+    /// A square outline `t` pixels thick (round_ring with no radius fills).
+    fn outline(&mut self, x0: i32, y0: i32, x1: i32, y1: i32, t: i32, rgb: u32, cover: f32) {
+        for y in y0.max(0)..y1.min(self.h) {
+            for x in x0.max(0)..x1.min(self.w) {
+                if x < x0 + t || x >= x1 - t || y < y0 + t || y >= y1 - t {
+                    self.blend(x, y, rgb, cover);
+                }
+            }
+        }
+    }
+
+    /// A 1-pixel line across from x0 to x1 at y: white at [`HAIR`].
+    fn hairline(&mut self, x0: i32, x1: i32, y: i32) {
+        for x in x0.max(0)..x1.min(self.w) {
+            self.blend(x, y, 0xffffff, HAIR);
         }
     }
 
     fn row_height(&self, row: &Row) -> i32 {
         match row.kind {
-            RowKind::Header => self.px(22.0),
-            RowKind::Note => self.px(24.0 + 18.0 * wrap_words(row.detail.as_deref().unwrap_or(""), 42).len().max(1) as f32 + if row.label.is_empty() { 0.0 } else { 26.0 }),
-            RowKind::Button if row.detail.is_some() => self.px(24.0 + 22.0 + 18.0 * wrap_words(row.detail.as_deref().unwrap_or(""), 40).len().max(1) as f32),
-            RowKind::Button => self.px(52.0),
-            RowKind::Bar => self.px(54.0),
-            RowKind::State => self.px(40.0),
-            RowKind::Item if row.detail.is_some() => self.px(64.0),
-            RowKind::Item => self.px(52.0),
+            RowKind::Header => self.px(26.0),
+            RowKind::Note => {
+                let lines = wrap_words(row.detail.as_deref().unwrap_or(""), 36).len().max(1) as f32;
+                self.px(14.0 + 21.0 * lines + if row.label.is_empty() { 0.0 } else { 24.0 })
+            }
+            RowKind::Button if row.detail.is_some() => self.px(30.0 + 24.0 + 18.0 * wrap_words(row.detail.as_deref().unwrap_or(""), 40).len().max(1) as f32),
+            RowKind::Button => self.px(50.0),
+            RowKind::Bar => self.px(44.0),
+            RowKind::State => self.px(32.0),
+            RowKind::Item if row.thumb.is_some() || row.detail.is_some() => self.px(56.0),
+            RowKind::Item => self.px(44.0),
         }
     }
 
+    /// Money and counts right-aligned at `right`, the label's room left of it.
+    fn value_right(&mut self, right: i32, ty: i32, size: f32, rgb: u32, value: &str) -> i32 {
+        let font = self.font(size, 400, SANS);
+        let vw = self.measure(font, value);
+        // SAFETY: the font made just above.
+        unsafe {
+            let _ = DeleteObject(font.into());
+        }
+        self.text(right, ty, size, 400, SANS, rgb, value, vw + 4, 2);
+        right - vw - self.px(12.0)
+    }
+
     fn row(&mut self, row: &Row, chosen: bool, x0: i32, y0: i32, x1: i32, y1: i32) {
-        let r = self.px(12.0) as f32;
-        let pad = self.px(14.0);
         match row.kind {
             RowKind::Header => {
-                self.text(x0 + self.px(4.0), y0 + self.px(4.0), 12.0, 600, "Segoe UI Semibold", DIM, &row.label.to_uppercase(), x1 - x0, 0);
+                self.text(x0, y0 + self.px(9.0), 12.0, 400, SANS, DIM, &row.label, x1 - x0, 0);
                 return;
             }
             RowKind::State => {
-                self.round_rect(x0, y0, x1, y1, r, CARD);
-                let pad = self.px(14.0);
+                self.hairline(x0, x1, y0);
                 let ty = (y0 + y1) / 2 - self.px(10.0);
-                self.text(x0 + pad, ty, 14.0, 400, "Segoe UI", SOFT, &row.label, (x1 - x0) * 2 / 3, 0);
-                if let Some(v) = &row.value {
-                    self.text(x1 - pad, ty, 14.0, 600, "Segoe UI Semibold", TEXT, v, (x1 - x0) / 3, 2);
+                let right = match &row.value {
+                    Some(v) => self.value_right(x1, ty, 14.5, VALUE, v),
+                    None => x1,
+                };
+                self.text(x0, ty, 14.5, 400, SANS, SOFT, &row.label, (right - x0).max(self.px(40.0)), 0);
+                return;
+            }
+            RowKind::Bar => {
+                self.hairline(x0, x1, y0);
+                let ty = y0 + self.px(7.0);
+                let right = match &row.value {
+                    Some(v) => self.value_right(x1, ty, 14.0, VALUE, v),
+                    None => x1,
+                };
+                self.text(x0, ty, 14.0, 400, SANS, SOFT, &row.label, (right - x0).max(self.px(40.0)), 0);
+                let (by0, by1) = (y0 + self.px(32.0), y0 + self.px(35.0));
+                self.round_rect(x0, by0, x1, by1, 0.0, BADGE);
+                let fx = x0 + ((x1 - x0) as f32 * row.fill.clamp(0.0, 1.0)).round() as i32;
+                if fx > x0 {
+                    self.round_rect(x0, by0, fx, by1, 0.0, FILL);
+                }
+                return;
+            }
+            RowKind::Note => {
+                // The serif sales line (a heading above it when it has one).
+                let mut ty = y0 + self.px(8.0);
+                if !row.label.is_empty() {
+                    self.text(x0, ty, 12.0, 400, SANS, DIM, &row.label, x1 - x0, 0);
+                    ty += self.px(24.0);
+                }
+                for line in wrap_words(row.detail.as_deref().unwrap_or(""), 36) {
+                    self.text(x0, ty, 15.0, 400, SERIF, PITCH, &line, x1 - x0, 0);
+                    ty += self.px(21.0);
                 }
                 return;
             }
             RowKind::Button => {
-                // A button is a card like the title's ("Request $385"): the
-                // ring says it is chosen; no fill colour of its own.
-                self.round_rect(x0, y0, x1, y1, r, if chosen { CARD_CHOSEN } else { CARD });
-            }
-            RowKind::Bar => {
-                self.round_rect(x0, y0, x1, y1, r, CARD);
+                // An action: a plain box; the chosen one is the flat green bar
+                // (dark text, label left, price right).
+                let (bx0, by0, bx1, by1) = (x0, y0 + self.px(5.0), x1, y1 - self.px(5.0));
+                let (fg, sub) = if chosen {
+                    self.round_rect(bx0, by0, bx1, by1, 0.0, ACCENT);
+                    (ON_ACCENT, ON_ACCENT)
+                } else {
+                    self.outline(bx0, by0, bx1, by1, self.px(1.0).max(1), 0xffffff, 0.35);
+                    (if row.disabled { DIM } else { VALUE }, SOFT)
+                };
                 let pad = self.px(14.0);
-                self.text(x0 + pad, y0 + self.px(7.0), 14.0, 600, "Segoe UI Semibold", TEXT, &row.label, (x1 - x0) / 2, 0);
-                if let Some(v) = &row.value {
-                    self.text(x1 - pad, y0 + self.px(8.0), 13.0, 400, "Segoe UI", SOFT, v, (x1 - x0) / 2, 2);
-                }
-                let (bx0, bx1) = (x0 + pad, x1 - pad);
-                let (by0, by1) = (y0 + self.px(32.0), y0 + self.px(42.0));
-                let br = (by1 - by0) as f32 / 2.0;
-                self.round_rect(bx0, by0, bx1, by1, br, BADGE);
-                let fx = bx0 + ((bx1 - bx0) as f32 * row.fill.clamp(0.0, 1.0)).round() as i32;
-                if fx > bx0 + 2 {
-                    self.round_rect(bx0, by0, fx.max(bx0 + (2.0 * br) as i32), by1, br, ACCENT);
+                let tall = row.detail.is_some();
+                let ty = if tall { by0 + self.px(9.0) } else { (by0 + by1) / 2 - self.px(11.0) };
+                let right = match &row.value {
+                    Some(v) => {
+                        let font = self.font(17.0, if chosen { 700 } else { 400 }, SANS);
+                        let vw = self.measure(font, v);
+                        // SAFETY: the font made just above.
+                        unsafe {
+                            let _ = DeleteObject(font.into());
+                        }
+                        self.text(bx1 - pad, ty, 17.0, if chosen { 700 } else { 400 }, SANS, fg, v, vw + 4, 2);
+                        bx1 - pad - vw - self.px(12.0)
+                    }
+                    None => bx1 - pad,
+                };
+                self.text(bx0 + pad, ty, 17.0, if chosen { 700 } else { 400 }, SANS, fg, &row.label, (right - bx0 - pad).max(self.px(40.0)), 0);
+                if let Some(detail) = &row.detail {
+                    let mut ly = by0 + self.px(32.0);
+                    for line in wrap_words(detail, 40) {
+                        self.text(bx0 + pad, ly, 13.0, 400, SANS, sub, &line, bx1 - bx0 - 2 * pad, 0);
+                        ly += self.px(18.0);
+                    }
                 }
                 return;
             }
-            _ => self.round_rect(x0, y0, x1, y1, r, if chosen { CARD_CHOSEN } else { CARD }),
+            RowKind::Item => {}
         }
+        // A list row: hairline above, the square photo, the serif name, a
+        // faint second line, the price right-aligned. The chosen row: a green
+        // edge at the screen's left and its text in white over a faint tint.
+        self.hairline(x0, x1, y0);
         if chosen {
-            self.round_ring(x0, y0, x1, y1, r, self.px(2.0).max(2) as f32, RING);
+            // (Run 1088: a 5 % tint and a bar at the screen's very edge did
+            // not show on the phone in a game frame.)
+            let (cx0, cx1) = (x0 - self.px(12.0), x1 + self.px(8.0));
+            for yy in (y0 + 1)..y1 {
+                for x in cx0.max(0)..cx1.min(self.w) {
+                    self.blend(x, yy, 0xffffff, 0.10);
+                }
+            }
+            self.outline(cx0, y0 + 1, cx1, y1, self.px(1.0).max(1), 0xffffff, 0.55);
+            self.round_rect(cx0, y0 + 1, cx0 + self.px(4.0), y1, 0.0, ACCENT);
         }
-        let mut tx = x0 + pad;
+        let mut tx = x0;
         if let Some(path) = &row.thumb {
-            // The row's photo, small (16:10, rounded like the cards).
-            let th = (y1 - y0) - 2 * self.px(9.0);
-            let tw = th * 16 / 10;
-            let ty = y0 + self.px(9.0);
-            self.round_rect(tx, ty, tx + tw, ty + th, self.px(7.0) as f32, BADGE);
-            self.picture(path, tx, ty, tx + tw, ty + th, self.px(7.0) as f32);
-            tx += tw + self.px(12.0);
-        } else if let Some(icon) = row.icon {
-            let d = self.px(36.0) as f32;
-            let (cx, cy) = (tx as f32 + d / 2.0, (y0 + y1) as f32 / 2.0);
-            self.circle(cx, cy, d / 2.0, BADGE);
-            let glyph = icon.to_string();
-            self.text(cx as i32, (cy - self.px(13.0) as f32) as i32, 20.0, 400, "Segoe UI Symbol", SOFT, &glyph, d as i32, 1);
-            tx += d as i32 + self.px(12.0);
+            let side = (y1 - y0) - 2 * self.px(7.0);
+            let ty = y0 + self.px(7.0);
+            self.round_rect(tx, ty, tx + side, ty + side, 0.0, BADGE);
+            self.picture(path, tx, ty, tx + side, ty + side, 0.0);
+            tx += side + self.px(12.0);
         }
-        // The value on the right: a dark chip with the price, or a chevron
-        // (a note's chip stands on its first line).
-        let mut right = x1 - pad;
-        // (A button with a text under it: the chip on its first line too.)
-        let tall = row.kind == RowKind::Button && row.detail.is_some();
-        let chip_mid = if row.kind == RowKind::Note || tall { y0 + self.px(22.0) } else { (y0 + y1) / 2 };
+        let name_rgb = if row.disabled { DIM } else if chosen { TEXT } else { 0xd2d6dc };
+        let two = row.detail.is_some();
+        let ty = if two { y0 + self.px(9.0) } else { (y0 + y1) / 2 - self.px(12.0) };
+        let mut right = x1;
         if let Some(value) = &row.value {
-            let font = self.font(14.0, 600, "Segoe UI Semibold");
-            let vw = self.measure(font, value);
+            right = self.value_right(x1, ty + self.px(2.0), 14.5, if chosen { TEXT } else { VALUE }, value);
+        } else if row.more {
+            self.text(x1, (y0 + y1) / 2 - self.px(14.0), 22.0, 400, SANS, DIM, "\u{203a}", self.px(20.0), 2);
+            right = x1 - self.px(18.0);
+        }
+        let mut label_max = (right - tx).max(self.px(40.0));
+        // A word beside the name ("Yours"), faint, takes its room first.
+        if let Some(tag) = &row.tag {
+            let font = self.font(12.5, 400, SANS);
+            let tw = self.measure(font, tag);
             // SAFETY: the font made just above.
             unsafe {
                 let _ = DeleteObject(font.into());
             }
-            let (cx1, cx0) = (right, right - vw - self.px(20.0));
-            let (cy0, cy1) = (chip_mid - self.px(14.0), chip_mid + self.px(14.0));
-            self.round_rect(cx0, cy0, cx1, cy1, self.px(14.0) as f32, CHIP);
-            self.text((cx0 + cx1) / 2, cy0 + self.px(5.0), 14.0, 600, "Segoe UI Semibold", TEXT, value, vw + 4, 1);
-            right = cx0 - self.px(8.0);
-        } else if row.more {
-            self.text(right, (y0 + y1) / 2 - self.px(14.0), 22.0, 400, "Segoe UI", DIM, "\u{203a}", self.px(20.0), 2);
-            right -= self.px(18.0);
+            label_max = (label_max - tw - self.px(10.0)).max(self.px(40.0));
+            self.text(right, ty + self.px(4.0), 12.5, 400, SANS, DIM, tag, tw + 4, 2);
         }
-        let max = (right - tx).max(self.px(40.0));
-        match row.kind {
-            RowKind::Note => {
-                let mut ty = y0 + self.px(10.0);
-                if !row.label.is_empty() {
-                    self.text(tx, ty + self.px(2.0), 15.5, 600, "Segoe UI Semibold", TEXT, &row.label, max, 0);
-                    ty += self.px(30.0);
-                }
-                for line in wrap_words(row.detail.as_deref().unwrap_or(""), 42) {
-                    self.text(tx, ty, 13.5, 400, "Segoe UI", SOFT, &line, x1 - pad - tx, 0);
-                    ty += self.px(18.0);
-                }
-            }
-            _ => {
-                let colour = if row.disabled { DIM } else { TEXT };
-                let ty = if row.detail.is_some() { y0 + self.px(12.0) } else { (y0 + y1) / 2 - self.px(11.0) };
-                // A chip beside the label takes its room first.
-                let mut label_max = max;
-                if let Some(tag) = &row.tag {
-                    let font = self.font(11.5, 600, "Segoe UI Semibold");
-                    let tw = self.measure(font, tag) + self.px(14.0);
-                    // SAFETY: the font made just above.
-                    unsafe {
-                        let _ = DeleteObject(font.into());
-                    }
-                    label_max = (max - tw - self.px(8.0)).max(self.px(40.0));
-                    let lfont = self.font(15.5, 600, "Segoe UI Semibold");
-                    let lw = self.measure(lfont, &row.label).min(label_max);
-                    // SAFETY: as above.
-                    unsafe {
-                        let _ = DeleteObject(lfont.into());
-                    }
-                    let cx0 = tx + lw + self.px(8.0);
-                    let (cy0, cy1) = (ty + self.px(2.0), ty + self.px(20.0));
-                    self.round_rect(cx0, cy0, cx0 + tw, cy1, self.px(9.0) as f32, BUTTON);
-                    self.text(cx0 + tw / 2, cy0 + self.px(1.5), 11.5, 600, "Segoe UI Semibold", TEXT, tag, tw, 1);
-                }
-                self.text(tx, ty, 15.5, 600, "Segoe UI Semibold", colour, &row.label, label_max, 0);
-                if let Some(detail) = &row.detail {
-                    if tall {
-                        // A pack's line of text, wrapped under its name.
-                        let mut ly = y0 + self.px(40.0);
-                        for line in wrap_words(detail, 40) {
-                            self.text(tx, ly, 13.0, 400, "Segoe UI", SOFT, &line, x1 - pad - tx, 0);
-                            ly += self.px(18.0);
-                        }
-                    } else {
-                        self.text(tx, y0 + self.px(34.0), 12.5, 400, "Segoe UI", SOFT, detail, max, 0);
-                    }
-                }
-            }
+        // A long name gets smaller (to 66 %) before it is cut.
+        self.shrink = 0.66;
+        self.text(tx, ty, 16.5, 400, SERIF, name_rgb, &row.label, label_max, 0);
+        self.shrink = 0.78;
+        if let Some(detail) = &row.detail {
+            self.text(tx, y0 + self.px(33.0), 12.5, 400, SANS, if chosen { SOFT } else { DIM }, detail, (x1 - tx).max(self.px(40.0)), 0);
         }
     }
 

@@ -726,7 +726,7 @@ unsafe fn money_step(image: usize, me: [u64; 2], s: &mut State) {
             if o.charged() {
                 s.bays = if more { (s.bays + 50).min(MOST) } else { FIRST };
                 tracing::info!("lot: {} for {}: cash {} -> {}; {} bays", if more { "50 bays added" } else { "the parking lot bought" }, money(i64::from(price)), money(o.before), money(o.after), s.bays);
-                s.say(if more { format!("Added 50 bays for {}. Your parking lot has {} bays.", money(i64::from(price)), s.bays) } else { format!("Bought the parking lot for {}. Drive in, stop and hold Y to park.", money(i64::from(price))) });
+                s.say(if more { format!("Added 50 bays for {}. Your parking lot has {} bays.", money(i64::from(price)), s.bays) } else { format!("The parking lot is now yours, for {}. Drive in, stop and hold Y to park.", money(i64::from(price))) });
             } else {
                 tracing::warn!("lot: not bought: {o:?}");
                 menu::status(format!("Not bought: {}. Nothing was taken.", o.why()));

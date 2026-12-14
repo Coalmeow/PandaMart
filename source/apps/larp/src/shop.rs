@@ -1543,11 +1543,11 @@ fn buy_tick() {
                 // it. The owner bought one in his first play, 2026-12-12, and
                 // never had it delivered: the line sent him to the garages.)
                 let text = if crate::shoprooms::yacht::yacht_of(b.key).is_some() {
-                    format!("Bought {} {price}. To have it brought to you, open My Vehicles on the phone and choose Request.", name(b.key))
+                    format!("{} is now yours, {price}. To have it brought to you, open My Vehicles on the phone and choose Request.", name(b.key))
                 } else if parked {
-                    format!("Bought {} {price}. Find it in My Vehicles, under Garage.", name(b.key))
+                    format!("{} is now yours, {price}. Find it in My Vehicles, under Garage.", name(b.key))
                 } else {
-                    format!("Bought {} {price}. It is not in your garage: look in My Vehicles.", name(b.key))
+                    format!("{} is now yours, {price}. It is not in your garage: look in My Vehicles.", name(b.key))
                 };
                 tracing::info!("shop buy: done: {text}");
                 *guard = None;
@@ -2398,7 +2398,7 @@ fn house_tick() {
                     1 => " It has 1 garage spot.".to_owned(),
                     n => format!(" It has {n} garage spots."),
                 };
-                menu::status(format!("Bought {name} for {}.{spots}", crate::shopmoney::money(paid)));
+                menu::status(format!("{name} is now yours, for {}.{spots}", crate::shopmoney::money(paid)));
             }
             None => {
                 tracing::warn!("shop house: failed: {name}: state {state:?}, the property is not there");

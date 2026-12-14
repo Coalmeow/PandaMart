@@ -52,6 +52,8 @@ You get to the panda icon with RIGHT from Settings, or DOWN from the row above.
 Y on the home screen opens PandaMart too.
 
 PandaMart's first page has six tabs: Vehicles, Homes, Businesses, Drugs, Bribes and Guards.
+Each item's page shows its photo, a line about it, its facts and its buttons. The chosen button is the
+green bar: A presses it.
 
   LB / RB, Left / Right   On the first page, change tab.
   Up / Down               Move. Hold to move faster.
@@ -95,11 +97,11 @@ WHAT YOU CAN BUY
                  Each business and operation you own has an Upgrades page with three upgrades.
   Empire         Five operations. Shown after you own a business.
 
-Each item has a price. Items you own say "Owned".
+Each item has a price. Items you own say "Yours".
 "Price" on the first page switches between the game's price and free.
 "Sort" at the top of each list sorts by name or by price.
 The money line at the top is your bank money, the same figure as the game's money display.
-If you do not have enough money, nothing is taken and PandaMart says how much you need.
+If you do not have enough money, nothing is taken and PandaMart says how much you are short.
 
 
 USE WHAT YOU BOUGHT

@@ -269,6 +269,38 @@ fn actions(item: u32) -> Vec<Action> {
     v
 }
 
+/// The line at the foot of the first page and of an item's page.
+const FOOT: &str = "PandaMart Private Clients. Discretion is included in the price.";
+
+/// A group's line on the first page: how many are listed, then a dry word
+/// on the kind (the "private broker" voice, owner's choice 2026-12-13).
+fn count_line(group: &str, n: usize) -> String {
+    let clause = match group {
+        "Cars" => "Clean papers, unclear history.",
+        "Motorcycles & bicycles" => "Light, quick, forgettable.",
+        "Trucks, vans & service" => "Nobody looks twice at a van.",
+        "Boats" => "The sea keeps no records.",
+        "Helicopters" => "Airspace by arrangement.",
+        "Planes" => "Flight plans are optional.",
+        "Garages" => "Roller doors. No questions.",
+        "Homes" => "The neighbours do not ask questions.",
+        "Businesses" => "Every one of them legitimate.",
+        "Empire" => "The less said, the better.",
+        "Bodyguards" => "They do not discuss their work.",
+        "Bribes" => "Strictly donations.",
+        _ => "Available on request.",
+    };
+    format!("{n} listed. {clause}")
+}
+
+/// The app's words for a state: "Owned" is "Yours".
+fn voice_word(s: &str) -> String {
+    match s.strip_prefix("Owned") {
+        Some(rest) => format!("Yours{rest}"),
+        None => s.to_owned(),
+    }
+}
+
 /// Whether a notice reports a refusal (drawn as one).
 fn refused(text: &str) -> bool {
     let t = text.to_lowercase();
@@ -870,12 +902,12 @@ fn redraw() {
                 let mut rows: Vec<Row> = shown
                     .iter()
                     .map(|&i| &groups[i])
-                    .map(|g| Row { detail: Some(format!("{} for sale", g.items.len())), more: true, thumb: photo(g), ..Row::item(None, g.name.clone()) })
+                    .map(|g| Row { detail: Some(count_line(&g.name, g.items.len())), more: true, thumb: photo(g), ..Row::item(None, g.name.clone()) })
                     .collect();
                 // An empty tab says why (the operations show once a business is owned).
                 let empty = rows.is_empty();
                 if empty {
-                    let why = if TABS[a.tab].0 == "Drugs" { "Buy a business first. The operations show here then." } else { "Nothing here yet." };
+                    let why = if TABS[a.tab].0 == "Drugs" { "These are offered to business owners only. Buy a business first, and the operations show here." } else { "Nothing on offer here at present." };
                     rows.push(Row { detail: Some(why.into()), ..Row::of(RowKind::Note, None, "") });
                 }
                 if a.tab == 0 {
@@ -884,13 +916,16 @@ fn redraw() {
                         value: Some(if shop::free() { "Free".into() } else { "Game's price".into() }),
                         ..Row::item(None, "Price")
                     });
-                    rows.push(Row { detail: Some("Everything on one list".into()), more: true, ..Row::item(None, "Text list") });
+                    rows.push(Row { detail: Some("Every listing on one plain page".into()), more: true, ..Row::item(None, "The full list") });
                 }
                 let chosen = a.home_at + usize::from(empty);
                 Page {
                     title: "PandaMart".into(),
                     title_mark: true,
                     back: true,
+                    back_to: Some("Phone".into()),
+                    kicker: Some("Private Clients".into()),
+                    footer: Some(FOOT.into()),
                     chosen: Some(chosen.min(rows.len() - 1)),
                     rows,
                     notice,
@@ -909,16 +944,19 @@ fn redraw() {
                     let price = price_text(*key);
                     // "Owned" as a second line ("Owned" in the price chip
                     // already says it): no badge beside the name.
-                    let owned = live.tag.clone().filter(|_| price != "Owned");
+                    let owned = live.tag.clone().filter(|_| price != "Owned").map(|t| voice_word(&t));
                     let thumb = details.iter().find(|d| d.key == *key).and_then(|d| d.picture.clone()).filter(|p| p.exists());
-                    let icon = thumb.is_none().then_some(g.icon);
-                    Row { value: Some(price), detail: owned, thumb, ..Row::item(icon, name.clone()) }
+                    // "Yours" faint at the right, not a price.
+                    let (value, tag) = if price.starts_with("Owned") { (None, Some(voice_word(&price))) } else { (Some(price), None) };
+                    Row { value, tag, detail: owned, thumb, ..Row::item(None, name.clone()) }
                 }));
                 if g.items.is_empty() {
-                    rows.push(Row { detail: Some("Nothing for sale here yet.".into()), ..Row::of(RowKind::Note, None, "") });
+                    rows.push(Row { detail: Some("Nothing on offer here at present.".into()), ..Row::of(RowKind::Note, None, "") });
                 }
-                let footer = Some(if a.list_at == 0 { format!("{} items", g.items.len()) } else { format!("{} / {}", a.list_at, g.items.len()) });
-                Page { title: g.name.clone(), back: true, chosen: Some(a.list_at.min(rows.len() - 1)), rows, notice, notice_refused, footer, money: cash, ..Page::default() }
+                let n = g.items.len();
+                let footer = Some(if a.list_at == 0 { "Prices are final. So is everything else.".to_owned() } else { format!("{} of {}", a.list_at, n) });
+                let kicker = Some(if n == 1 { "1 listing".to_owned() } else { format!("{n} listings") });
+                Page { title: g.name.clone(), back: true, back_to: Some("PandaMart".into()), kicker, chosen: Some(a.list_at.min(rows.len() - 1)), rows, notice, notice_refused, footer, money: cash, ..Page::default() }
             }
             Level::Item => {
                 let name = groups.iter().flat_map(|g| &g.items).find(|i| i.0 == a.item).map_or_else(|| title_of(a.item), |i| i.1.clone());
@@ -944,9 +982,21 @@ fn redraw() {
                 // again at the top: the price once.)
                 let on_button = all.iter().any(|x| x.enabled && x.label.contains(price.as_str()));
                 // (An owned vehicle's count is in its lines.)
-                let mut rows = vec![Row { detail: Some(about), value: (!on_button).then_some(price), ..Row::of(RowKind::Note, None, d.map_or(String::new(), |d| d.group.clone())) }];
+                // The serif sales line, then the facts: the price (when no
+                // button says it), the item's own lines, and for a home the
+                // previous owner.
+                let group_name = d.map_or(String::new(), |d| d.group.clone());
+                let mut rows = vec![Row { detail: Some(about), ..Row::of(RowKind::Note, None, "") }];
+                // (Not on a bribe's page: its price comes with the asking, on
+                // its button; the catalogue's lent price would mislead.)
+                if !on_button && group_name != "Bribes" {
+                    rows.push(Row { value: Some(voice_word(&price)), ..Row::of(RowKind::State, None, "Price") });
+                }
                 for (label, value) in &states {
-                    rows.push(Row { value: Some(value.clone()), ..Row::of(RowKind::State, None, label.clone()) });
+                    rows.push(Row { value: Some(voice_word(value)), ..Row::of(RowKind::State, None, label.clone()) });
+                }
+                if group_name == "Homes" && d.is_some_and(|d| d.parent.is_none()) {
+                    rows.push(Row { value: Some("Unavailable for comment".into()), ..Row::of(RowKind::State, None, "Previous owner") });
                 }
                 for (label, value, most, text) in &live.bars {
                     rows.push(Row { value: Some(text.clone()), fill: if *most == 0 { 0.0 } else { *value as f32 / *most as f32 }, ..Row::of(RowKind::Bar, None, label.clone()) });
@@ -958,17 +1008,24 @@ fn redraw() {
                     rows.push(Row { value: x.value.clone(), detail: x.detail.clone(), ..Row::of(RowKind::Button, None, x.label.clone()) });
                 }
                 for x in all.iter().filter(|x| !x.enabled) {
-                    rows.push(Row { value: x.value.clone(), ..Row::of(RowKind::State, None, x.label.clone()) });
+                    rows.push(Row { value: x.value.as_deref().map(voice_word), ..Row::of(RowKind::State, None, voice_word(&x.label)) });
                 }
                 let chosen = (!enabled.is_empty()).then(|| first_button + a.item_at.min(enabled.len() - 1));
+                // "Listing 3 of 9 · Homes": its place in its group's list.
+                let kicker = groups.iter().find_map(|g| g.items.iter().position(|i| i.0 == a.item).map(|at| format!("Listing {} of {} \u{b7} {}", at + 1, g.items.len(), g.name)))
+                    .or_else(|| (!group_name.is_empty()).then(|| group_name.clone()));
+                let back_to = groups.iter().find(|g| g.items.iter().any(|i| i.0 == a.item)).map(|g| g.name.clone()).or_else(|| Some("Back".into()));
                 Page {
                     title: name,
                     back: true,
+                    back_to,
+                    kicker,
+                    footer: Some(FOOT.into()),
                     chosen,
                     rows,
                     picture: d.and_then(|d| d.picture.clone()),
                     picture2: d.and_then(|d| d.picture2.clone()),
-                    no_picture: Some("No photo yet".into()),
+                    no_picture: None,
                     notice,
                     notice_refused,
                     money: cash,

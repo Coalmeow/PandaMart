@@ -1133,7 +1133,7 @@ fn apply(e: &mut Empire, i: usize, action: usize, units: u32, paid: &str) -> Str
         0 => {
             e.ops[i] = OpState { owned: true, ..OpState::default() };
             crate::shopmap::refresh();
-            format!("Bought {} for {paid}. Buy supplies next: it makes {} while supplies last.", op.name, op.product)
+            format!("{} is now yours, for {paid}. Buy supplies next: it makes {} while supplies last.", op.name, op.product)
         }
         1 => {
             e.ops[i].supplies = (e.ops[i].supplies + units).min(e.ops[i].supply_cap(op));

@@ -122,9 +122,9 @@ struct Role {
 }
 
 const ROLES: [Role; 3] = [
-    Role { name: "Deckhand", model: "cmp_hotel_m_00", price: crate::shopconfig::K::YACHT_DECKHAND, about: "A deckhand on the after deck. Aboard whenever you are near the yacht, at sea too." },
-    Role { name: "Bartender", model: "cs_hotel_bartender", price: crate::shopconfig::K::YACHT_BARTENDER, about: "A bartender at the lounge. Hold Y beside him for a drink: {meal} pass and your health fills up." },
-    Role { name: "Steward", model: "s_f_x_aa_barstaffformal_00", price: crate::shopconfig::K::YACHT_STEWARD, about: "A steward on the after deck. Aboard whenever you are near the yacht, at sea too." },
+    Role { name: "Deckhand", model: "cmp_hotel_m_00", price: crate::shopconfig::K::YACHT_DECKHAND, about: "A deckhand on the after deck, aboard whenever you are near the yacht, at sea too." },
+    Role { name: "Bartender", model: "cs_hotel_bartender", price: crate::shopconfig::K::YACHT_BARTENDER, about: "A bartender at the lounge. He pours and does not listen. Hold Y beside him for a drink: {meal} pass and your health fills up." },
+    Role { name: "Steward", model: "s_f_x_aa_barstaffformal_00", price: crate::shopconfig::K::YACHT_STEWARD, about: "A steward on the after deck, aboard whenever you are near the yacht, at sea too." },
 ];
 const BARTENDER: usize = 1;
 

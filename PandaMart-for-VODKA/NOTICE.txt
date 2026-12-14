@@ -5,7 +5,8 @@ PandaMart's own files
 The files below were added by PandaMart. They are Copyright (c) 2026 Leering and
 licensed under the MIT licence (LICENSE-PandaMart-MIT.txt).
 
-  apps/larp/src/shop*.rs, shophome_beds.txt, shoprooms.txt
+  apps/larp/src/shop*.rs (shopvoice.rs among them: the app's sales lines),
+      shophome_beds.txt, shoprooms.txt
   apps/larp/src/business.rs, garages.rs, memscan.rs, modaddr.rs,
       modsave.rs, nativeargs.rs, nativetrace.rs, phonegrid.rs
   apps/larp/src/vehicles.tsv

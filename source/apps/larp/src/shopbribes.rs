@@ -398,9 +398,9 @@ pub(crate) fn rows() -> Vec<menu::Entry> {
 /// The phone's name and text for row `key`.
 pub(crate) fn detail(key: u32) -> Option<(String, String)> {
     match key {
-        CLEAR => Some(("Clear wanted level".to_owned(), format!("Your wanted level is gone and the police leave you alone for {}. {} for one star, {} for each star more.", cfg::count(grace_secs() as i64, "second", "seconds"), money(i64::from(clear_price(1))), step_text()))),
-        LOOK => Some(("Police look away".to_owned(), format!("For {} the police ignore you and you cannot become wanted. Not while you are wanted.", cfg::count(look_minutes_set() as i64, "minute", "minutes")))),
-        ROAD => Some(("Clear the road".to_owned(), format!("Traffic is kept off the road to your map marker and the police ignore you until you get there. {} and {} a metre, at most {}.", money(cfg::int(K::ROAD_BASE)), money(cfg::int(K::ROAD_PER_METRE)), money(cfg::int(K::ROAD_MOST))))),
+        CLEAR => Some(("Clear wanted level".to_owned(), format!("Your wanted level is withdrawn, and the police leave you alone for {}. The fee is {} for one star, {} for each star more.", cfg::count(grace_secs() as i64, "second", "seconds"), money(i64::from(clear_price(1))), step_text()))),
+        LOOK => Some(("Police look away".to_owned(), format!("For {} the police are otherwise engaged: they ignore you and you cannot become wanted. Not available while you are wanted.", cfg::count(look_minutes_set() as i64, "minute", "minutes")))),
+        ROAD => Some(("Clear the road".to_owned(), format!("Traffic is kept off the road to your map marker, and the police ignore you until you arrive. The fee is {} plus {} a metre, at most {}.", money(cfg::int(K::ROAD_BASE)), money(cfg::int(K::ROAD_PER_METRE)), money(cfg::int(K::ROAD_MOST))))),
         _ => None,
     }
 }

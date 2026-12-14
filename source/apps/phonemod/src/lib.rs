@@ -61,6 +61,8 @@ mod shophome;
 mod shoppacks;
 #[path = "../../larp/src/shopstash.rs"]
 mod shopstash;
+#[path = "../../larp/src/shopvoice.rs"]
+mod shopvoice;
 
 mod front;
 mod world;

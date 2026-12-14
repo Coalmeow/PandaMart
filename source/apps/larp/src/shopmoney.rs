@@ -1135,7 +1135,7 @@ unsafe fn next_part(image: usize, inventory: u32, remaining: i64, tries: &mut u3
                 let r = cash_request(image, inventory, 1, CHARGE_KEY, into.or(Some(w)), &[])?;
                 return Ok((r, w, remaining));
             }
-            return Err(format!("Not enough money. You need {} more.", money((remaining - have).max(1))));
+            return Err(format!("Not enough money. You are {} short.", money((remaining - have).max(1))));
         };
         let want = room(&to).min((remaining + 2 - to.count).max(1));
         let moved = move_value(image, inventory, &to, to.count + room(&to) + 1, &sources, want.max(1));
@@ -1185,7 +1185,7 @@ pub(crate) unsafe fn start(image: usize, inventory: u32, ask: Ask, who: &'static
                 let p = purse(image, inventory, &all);
                 let have: i64 = p.mine.iter().map(|c| (c.count - 2).max(0)).sum();
                 if have < i64::from(price) {
-                    return Err(format!("Not enough money. You need {} more.", money(i64::from(price) - have)));
+                    return Err(format!("Not enough money. You are {} short.", money(i64::from(price) - have)));
                 }
                 // Tries for the one edited stack the title takes (a refusal
                 // costs one request, 30 ms); without it the money goes through

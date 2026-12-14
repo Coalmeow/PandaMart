@@ -312,7 +312,7 @@ pub(crate) static TIERS: [Tier; 3] = [
         armour: 0.0,
         accuracy: 35,
         ability: 1,
-        about: "A doorman with a pistol. He follows you on foot, rides in your car and fights anyone who attacks you.",
+        about: "A doorman, armed with a pistol. He follows you on foot, rides in your car and fights anyone who attacks you, without being asked.",
     },
     Tier {
         name: "Security detail",
@@ -326,7 +326,7 @@ pub(crate) static TIERS: [Tier; 3] = [
         armour: 0.0,
         accuracy: 50,
         ability: 2,
-        about: "A security detail with a submachine gun and half again a doorman's health. He follows you, rides in your car and fights anyone who attacks you.",
+        about: "A security detail, armed with a submachine gun, with half again a doorman's health. He follows you, rides in your car and fights anyone who attacks you, without being asked.",
     },
     Tier {
         name: "Private contractor",
@@ -340,7 +340,7 @@ pub(crate) static TIERS: [Tier; 3] = [
         armour: 0.0,
         accuracy: 65,
         ability: 2,
-        about: "A private contractor with a carbine rifle and two and a half times a doorman's health. He follows you, rides in your car and fights anyone who attacks you.",
+        about: "A private contractor, armed with a carbine rifle, with two and a half times a doorman's health. He follows you, rides in your car and fights anyone who attacks you, without being asked.",
     },
 ];
 
@@ -468,7 +468,7 @@ pub(crate) fn rows() -> Vec<menu::Entry> {
 /// dismiss row: the summary), its name, its text.
 pub(crate) fn detail(key: u32) -> Option<(Option<u32>, String, String)> {
     if key == SUMMARY {
-        return Some((None, "Your bodyguards".to_owned(), "Your hired bodyguards. Tell them to wait here or to follow you, or dismiss one. Their wages are taken from your money at midnight, game time.".to_owned()));
+        return Some((None, "Your bodyguards".to_owned(), "Your people on the payroll. Tell them to wait here or to follow you, or dismiss one. Their wages are taken from your money at midnight, game time.".to_owned()));
     }
     if let Some(t) = tier_of_key(key) {
         return Some((None, TIERS[t].name.to_owned(), TIERS[t].about.to_owned()));

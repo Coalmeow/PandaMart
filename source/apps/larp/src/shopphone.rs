@@ -218,6 +218,11 @@ pub(crate) fn install() {
         } else {
             crate::business::BUSINESSES.iter().find(|b| b.key == e.key).map(|b| b.name.to_owned()).or_else(|| crate::shoprooms::guards::detail(e.key).map(|d| d.1)).or_else(|| crate::shoprooms::lot::detail(e.key).map(|d| d.1)).or_else(|| crate::business::upgrades::detail(e.key).map(|d| d.1)).or_else(|| crate::shoprooms::bribes::detail(e.key).map(|d| d.0))
         };
+        // The broker's line first (shopvoice.rs), the item's own text after it.
+        let about = match crate::shopvoice::pitch(e.key, group, name.as_deref().unwrap_or(&e.name)) {
+            Some(line) => format!("{line} {about}"),
+            None => about,
+        };
         let inside = dir.join(folder).join(format!("{:08x}-inside.png", e.key));
         let picture2 = ((homes.iter().any(|h| h.0 == e.key) || crate::business::is_business(e.key)) && inside.exists()).then_some(inside);
         details.push((group, Detail { key: e.key, group: GROUPS[group].0.to_owned(), icon: GROUPS[group].1, about, picture, parent, name, picture2 }));
@@ -662,7 +667,7 @@ fn live_tick(image: usize, handler: usize, now: u64) {
         owned.push(e.key);
         let l = if crate::shop::HOUSES.contains(&e.key) {
             let what = if homes.contains(&e.key) { "home" } else { "garage" };
-            let mut lines = vec![format!("You own this {what}.")];
+            let mut lines = vec![format!("This {what} is yours.")];
             // SAFETY: as above.
             if let Some((spots, parked)) = garage_cached(now, e.key, || unsafe { garage_info(image, inventory, e.key, homes.contains(&e.key)) }) {
                 lines.push(format!("Garage spots: {spots}, vehicles parked: {parked}."));

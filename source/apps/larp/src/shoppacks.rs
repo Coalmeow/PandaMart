@@ -79,15 +79,15 @@ const PACKS: [Pack; 15] = [
     Pack { group: "garage:storage", name: "Steel shelf", about: "A five-level steel shelf in the corner. Clears the boxes and loose toolboxes.", prices: Some([K::GARAGE_SHELF; 4]), needs: None },
     Pack { group: "garage:tools", name: "Tool cabinet", about: "A red tool cabinet with a socket set, a tool board with hand tools, and a trolley jack.", prices: Some([K::GARAGE_TOOLS; 4]), needs: None },
     Pack { group: "garage:bench", name: "Bench vice and grinder", about: "A vice and a bench grinder on the workbench.", prices: Some([K::GARAGE_BENCH; 4]), needs: None },
-    Pack { group: "staff", name: "Housekeeper", about: "A housekeeper who is here whenever you are home. Hold Y beside her to have a meal: {meal} pass and your health fills up.", prices: Some([K::HOUSEKEEPER_MID, K::HOUSEKEEPER_MID, K::HOUSEKEEPER_UPPER, K::HOUSEKEEPER_LUXURY]), needs: None },
-    Pack { group: "staff:cook", name: "Cook", about: "A cook in the kitchen whenever you are home. Hold Y beside him to have a meal: {meal} pass and your health fills up.", prices: Some([K::COOK; 4]), needs: None },
+    Pack { group: "staff", name: "Housekeeper", about: "A housekeeper, on hand whenever you are home. Hold Y beside her for a meal: {meal} pass and your health fills up.", prices: Some([K::HOUSEKEEPER_MID, K::HOUSEKEEPER_MID, K::HOUSEKEEPER_UPPER, K::HOUSEKEEPER_LUXURY]), needs: None },
+    Pack { group: "staff:cook", name: "Cook", about: "A cook, in the kitchen whenever you are home. Hold Y beside him for a meal: {meal} pass and your health fills up.", prices: Some([K::COOK; 4]), needs: None },
 ];
 
 /// A garage's free decor (UPGRADES.md: the garage poster).
 const GARAGE_DECOR: Pack = Pack { group: "decor", name: "Garage poster", about: "A poster above the shelf corner. No charge.", prices: None, needs: None };
 
 /// The motels' staff: room service (design\STAFF.md), at a budget price.
-const ROOM_SERVICE: Pack = Pack { group: "staff", name: "Room service", about: "A housekeeper brings room service while you are in. Hold Y beside her for a meal: {meal} pass and your health fills up.", prices: Some([K::ROOM_SERVICE; 4]), needs: None };
+const ROOM_SERVICE: Pack = Pack { group: "staff", name: "Room service", about: "Room service, brought by a housekeeper while you are in. Hold Y beside her for a meal: {meal} pass and your health fills up.", prices: Some([K::ROOM_SERVICE; 4]), needs: None };
 
 /// The housekeeper's text while the home's cook is hired (STAFF.md: the meal
 /// is his, she keeps the rooms tidy).

@@ -420,7 +420,7 @@ pub(crate) unsafe fn buy(image: usize, handler: usize, key: u32) -> String {
             s.owned[i] = true;
             s.last[i] = now;
             tracing::info!("business: bought {} free at clock {now}", b.name);
-            return format!("Bought {} for free. It earns {} a day, up to {}. Hold Y {} to collect.", b.name, money(i64::from(b.per_day())), wait_days_text(cap_days()), collect_where(b));
+            return format!("{} is now yours, at no charge. It earns {} a day, up to {}. Hold Y {} to collect.", b.name, money(i64::from(b.per_day())), wait_days_text(cap_days()), collect_where(b));
         }
         let inventory = call(image + INVENTORY_ID_FROM_PED, &[me[0], me[1]])[0] as u32;
         match crate::shopmoney::start(image, inventory, Ask::Charge(b.price()), "a business") {
@@ -733,13 +733,13 @@ fn finish(s: &mut State, what: What, o: &crate::shopmoney::Outcome, clock: i64) 
                 s.owned[i] = true;
                 s.last[i] = clock;
                 tracing::info!("business: bought {} for {}: cash {before} -> {after} (request state {:?})", b.name, money(i64::from(price)), o.state);
-                menu::status(format!("Bought {} for {}. It earns {} a day, up to {}. Hold Y {} to collect.", b.name, money(i64::from(price)), money(i64::from(b.per_day())), wait_days_text(cap_days()), collect_where(b)));
+                menu::status(format!("{} is now yours, for {}. It earns {} a day, up to {}. Hold Y {} to collect.", b.name, money(i64::from(price)), money(i64::from(b.per_day())), wait_days_text(cap_days()), collect_where(b)));
             } else if o.charged_some() {
                 // Charged, but not exactly: owned all the same (the money is gone).
                 s.owned[i] = true;
                 s.last[i] = clock;
                 tracing::warn!("business: bought {}: cash went {before} -> {after} ({}), not by the price {}", b.name, money(o.delta()), money(i64::from(price)));
-                menu::status(format!("Bought {} for {}.", b.name, money(-o.delta())));
+                menu::status(format!("{} is now yours, for {}.", b.name, money(-o.delta())));
             } else {
                 tracing::warn!("business: {} not bought: request state {:?} code {code:#x}, cash {before} -> {after}", b.name, o.state);
                 menu::status(format!("{} not bought: {}. Nothing was taken.", b.name, o.why()));

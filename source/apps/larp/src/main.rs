@@ -42,6 +42,7 @@ mod shopphonepage;
 mod shopphotos;
 mod shopprobe;
 mod shopstash;
+mod shopvoice;
 mod shopprompt;
 mod shoprooms;
 mod subrender;
