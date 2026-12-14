@@ -1,19 +1,24 @@
-PandaMart v2 | Vehicle delivery and garage fixes
+PandaMart v2.1 | Phone display fix
 Test build for VODKA 0.7.0 and game build 1794606036
 Offline story mode only
+
+Version 2.1 fixes a second PandaMart screen that could flash over the
+phone when you switched tabs. It includes the vehicle and garage fixes
+from v2.
 
 Install the DLL
 
 Close the game and back up your configuration and save files.
-If you are upgrading, move any older phonemod.dll or phonemod.asi
-out of your mods folders first. Keep your phonemod-saves folder.
+If you are upgrading, move phonemod-v2.dll and any older PandaMart
+plugins such as phonemod.dll or phonemod.asi out of your mods folders.
+Keep your phonemod-saves folder.
 If you changed prices, choose Skip when asked to replace pandamart.ini.
 
 Use stock VODKA with Native mods enabled. Copy the mods folder from
 this package beside vodka.exe. Allow the two mods folders to merge.
 These three items belong together.
 
-    mods\phonemod-v2.dll
+    mods\phonemod-v2.1.dll
     mods\pandamart.ini
     mods\catalog\
 
