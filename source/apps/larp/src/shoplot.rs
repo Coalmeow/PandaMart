@@ -581,11 +581,12 @@ pub(crate) fn live() -> (Vec<(u32, menu::Live)>, Vec<u32>) {
     let mut live = Vec::new();
     let mut hidden = Vec::new();
     if s.bays == 0 {
-        let lines = vec!["50 bays on the Vice Dock car park.".to_owned(), "Parked vehicles keep their paint, parts and plate.".to_owned()];
+        // (Its text says this already: run 1092 showed it twice.)
+        let lines = Vec::new();
         let l = if ready {
-            menu::Live { lines, button: Some(format!("Buy for {}", money(i64::from(PRICE)))), price: Some(money(i64::from(PRICE))), ..Default::default() }
+            menu::Live { lines, button: Some("Buy".into()), price: Some(money(i64::from(PRICE))), ..Default::default() }
         } else {
-            menu::Live { lines, button: Some(format!("Buy for {}", money(i64::from(PRICE)))), price: Some(money(i64::from(PRICE))), tag: Some("Loading".into()), disabled: true, ..Default::default() }
+            menu::Live { lines, button: Some("Buy".into()), price: Some(money(i64::from(PRICE))), tag: Some("Loading".into()), disabled: true, ..Default::default() }
         };
         live.push((LOT, l));
         hidden.push(MORE);

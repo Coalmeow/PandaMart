@@ -670,15 +670,14 @@ fn live_tick(image: usize, handler: usize, now: u64) {
             let mut lines = vec![format!("This {what} is yours.")];
             // SAFETY: as above.
             if let Some((spots, parked)) = garage_cached(now, e.key, || unsafe { garage_info(image, inventory, e.key, homes.contains(&e.key)) }) {
-                lines.push(format!("Garage spots: {spots}, vehicles parked: {parked}."));
+                // (Two facts, two rows: run 1092 read "Garage spots  1, vehicles parked: 0".)
+                lines.push(format!("Garage spots: {spots}."));
+                lines.push(format!("Vehicles parked: {parked}."));
             }
             menu::Live { tag: Some("Owned".into()), lines, button: Some("Owned".into()), disabled: true, price: Some("Owned".into()), ..Default::default() }
         } else {
-            let mut lines = vec![if n > 1 { format!("You own {n} of these.") } else { "You own one of these.".to_owned() }];
-            // (A yacht comes when asked for: the owner's first play.)
-            if crate::shoprooms::yacht::yacht_of(e.key).is_some() {
-                lines.push("To have it brought to you, open My Vehicles on the phone and choose Request.".to_owned());
-            }
+            // (A yacht's text says how to have it brought: not twice, run 1091.)
+            let lines = vec![if n > 1 { format!("You own {n} of these.") } else { "You own one of these.".to_owned() }];
             menu::Live {
                 tag: Some(if n > 1 { format!("Owned x{n}") } else { "Owned".into() }),
                 lines,

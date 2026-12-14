@@ -808,7 +808,8 @@ pub(crate) fn live() -> (Vec<(u32, menu::Live)>, Vec<u32>) {
     let mut live = Vec::new();
     let mut hidden = Vec::new();
     // The summary.
-    let mut lines = vec![if n == 0 { "You have no bodyguards. Hire one from this list.".to_owned() } else { format!("Bodyguards: {n} of {CAP}.") }];
+    let mut lines = vec![if n == 0 { "You have no bodyguards. Hire one from this list.".to_owned() } else { // ("On the payroll": the owner's word for the count, 2026-12-13.)
+        format!("On the payroll: {n} of {CAP}.") }];
     for i in 0..CAP {
         if let Some(t) = s.hired[i] {
             let where_ = match s.bodies[i].here {
@@ -825,7 +826,8 @@ pub(crate) fn live() -> (Vec<(u32, menu::Live)>, Vec<u32>) {
         }
     }
     if n > 0 {
-        lines.push(format!("Wages: {} a day, taken at midnight.", money(i64::from(daily(&s.hired)))));
+        // (The text above says when: midnight once, run 1092.)
+        lines.push(format!("Wages: {} a day.", money(i64::from(daily(&s.hired)))));
     }
     let summary = if n == 0 || !ready {
         menu::Live { lines, disabled: true, price: Some(format!("{n} of {CAP}")), ..Default::default() }
@@ -835,7 +837,7 @@ pub(crate) fn live() -> (Vec<(u32, menu::Live)>, Vec<u32>) {
     live.push((SUMMARY, summary));
     for (t, tier) in TIERS.iter().enumerate() {
         let have = s.hired.iter().flatten().filter(|&&x| x == t).count();
-        let lines = vec![format!("Weapon: {}.", tier.weapon), format!("Wage: {} a day, taken at midnight.", money(i64::from(tier.wage()))), format!("Hired: {have}. Bodyguards in all: {n} of {CAP}.")];
+        let lines = vec![format!("Weapon: {}.", tier.weapon), format!("Wage: {} a day, at midnight.", money(i64::from(tier.wage()))), format!("Hired: {have}."), format!("On the payroll: {n} of {CAP}.")];
         let button = format!("Hire a {}", tier.one);
         // (The fee in every state: without one the page's chip fell back to
         // the catalogue's lent price, the Sultan's $5,400, run 730.)

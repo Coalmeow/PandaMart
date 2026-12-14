@@ -26,12 +26,13 @@ pub(crate) fn pitch(key: u32, group: usize, name: &str) -> Option<&'static str> 
     }
     // Businesses, by their keys (business.rs).
     let business = match key {
-        0x4d4a_6161 => Some("A coffee shop with a steady trade and very tidy books."),
+        // (Not naming the kind: the text after it starts "A coffee shop.", run 1092.)
+        0x4d4a_6161 => Some("A steady trade and very tidy books."),
         0xea17_bc53 => Some("Cars come out clean. So does everything else."),
-        0x58b6_a980 => Some("A waterside bar. The regulars have short memories."),
-        0xd77b_c105 => Some("A bar in the Keys where nobody gives their real name."),
-        0x58e5_6bff => Some("A tuning shop with loyal customers and no paperwork worth reading."),
-        0x9d02_47d1 => Some("A nightclub. The cash is counted in the back room, twice."),
+        0x58b6_a980 => Some("By the water. The regulars have short memories."),
+        0xd77b_c105 => Some("Out in the Keys, where nobody gives their real name."),
+        0x58e5_6bff => Some("Loyal customers and no paperwork worth reading."),
+        0x9d02_47d1 => Some("The cash is counted in the back room, twice."),
         0x23c5_7523 => Some("Entertainment for adults. Discretion for the owner."),
         _ => None,
     };
@@ -63,8 +64,16 @@ pub(crate) fn pitch(key: u32, group: usize, name: &str) -> Option<&'static str> 
     if crate::shoprooms::yacht::yacht_of(key).is_some() {
         return Some(if n.contains("dibnah") { "Larger, quieter, and moored wherever you prefer." } else { "For the client who finds dry land a little crowded." });
     }
+    // (The pages only: run 1092 put the crew line on every role and on the
+    // deck furniture too.)
     if crate::shoprooms::yacht::is_ours(key) {
-        return Some("Discreet crew. They saw nothing, on every voyage.");
+        return if crate::shoprooms::yacht::is_crew_page(key) {
+            Some("Discreet crew. They saw nothing, on every voyage.")
+        } else if crate::shoprooms::yacht::is_deck_page(key) {
+            Some("Furniture for the decks, delivered without a manifest.")
+        } else {
+            None
+        };
     }
     if crate::shoprooms::bribes::is_ours(key) {
         return match name {
@@ -79,7 +88,8 @@ pub(crate) fn pitch(key: u32, group: usize, name: &str) -> Option<&'static str> 
             "Doorman" => Some("Large, polite and very hard to get past."),
             "Security detail" => Some("A professional detail. They never ask why."),
             "Private contractor" => Some("Former employers unnamed. References unavailable."),
-            "Your bodyguards" => Some("Your people on the payroll. They are paid at midnight, without fuss."),
+            // (Its own text already says "Your people on the payroll" and the
+            // midnight wages: no second line.)
             _ => None,
         };
     }
@@ -105,11 +115,13 @@ pub(crate) fn pitch(key: u32, group: usize, name: &str) -> Option<&'static str> 
     }
     // Garages, then vehicles by class.
     match group {
-        6 => Some("A roller door, its own map blip and no curious neighbours. What you keep inside is your business."),
+        // (Not the roller door and map blip: its text says them, run 1092.)
+        6 => Some("No curious neighbours. What you keep inside is your business."),
         0 => Some("Low mileage. Any earlier mileage is not discussed."),
         1 => Some("Light, quick, and easy to lose in traffic."),
         2 => Some("Nobody looks twice at a working vehicle. That is rather the point."),
-        3 => Some("The sea keeps no records. Neither do we."),
+        // (Not the first page's "The sea keeps no records." again.)
+        3 => Some("Moored where you like. Logged nowhere."),
         4 => Some("For clients who find the roads tiresome."),
         5 => Some("For clients who would rather not queue at the airport."),
         11 => Some("Available on request. Requests are not recorded."),

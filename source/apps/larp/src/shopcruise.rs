@@ -251,7 +251,7 @@ pub(crate) fn live() -> (Vec<(u32, menu::Live)>, Vec<u32>) {
         return (Vec::new(), PACKS.iter().map(|p| p.key).chain(DESTS.iter().map(|d| d.key)).collect());
     }
     let aboard = WORLD.lock().unwrap_or_else(|e| e.into_inner()).mode != Mode::Away;
-    let (button, line) = if aboard { ("Go ashore", "You are aboard. Going ashore takes you to the Dalton Island jetties.") } else { ("Go aboard", "It waits where you left it. The captain waits at the helm; lifts take you below.") };
+    let (button, line) = if aboard { ("Go ashore", "You are aboard. Going ashore takes you to the Dalton Island jetties.") } else { ("Go aboard", "She waits where you left her. The captain is at the helm; lifts take you below.") };
     // (The price beside Go aboard read $15,000,000 as if going aboard cost
     // it: run 803.)
     let mut live = vec![(KEY, menu::Live { tag: Some("Owned".into()), button: Some(button.into()), lines: vec![line.to_owned()], price: Some("Owned".into()), ..Default::default() })];
@@ -267,7 +267,8 @@ pub(crate) fn live() -> (Vec<(u32, menu::Live)>, Vec<u32>) {
     for (i, d) in DESTS.iter().enumerate() {
         let l = match voyage {
             Some(v) if v.0 == i => menu::Live { button: Some("Skip to arrival".into()), tag: Some("Under way".into()), ..Default::default() },
-            _ => menu::Live { button: Some("Sail here".into()), ..Default::default() },
+            // (The place on the button: run 1091 showed four "Sail here".)
+            _ => menu::Live { button: Some(sail_to(d.name)), ..Default::default() },
         };
         live.push((d.key, l));
     }
@@ -586,6 +587,22 @@ pub(crate) fn is_dest(key: u32) -> bool {
 
 /// A destination's page for the phone: the ship's page it is a button of, its
 /// name, its text.
+/// A destination's button: "Sail to the open sea", "Sail south of Fisher
+/// Island", "Sail to the Keys".
+fn sail_to(name: &str) -> String {
+    if let Some(rest) = name.strip_prefix("Off ") {
+        return format!("Sail to {rest}");
+    }
+    if let Some(rest) = name.strip_prefix("The ") {
+        return format!("Sail to the {rest}");
+    }
+    if name.starts_with("South of") || name.starts_with("East of") || name.starts_with("North of") || name.starts_with("West of") {
+        let mut c = name.chars();
+        return format!("Sail {}{}", c.next().map(|f| f.to_ascii_lowercase()).unwrap_or_default(), c.as_str());
+    }
+    format!("Sail to {name}")
+}
+
 pub(crate) fn dest_detail(key: u32) -> Option<(u32, String, String)> {
     let d = DESTS.iter().find(|d| d.key == key)?;
     let mut about = "The captain sails the ship there at 12 m/s, keeping to open water. Stay on deck or go below. Select it again under way to skip to the arrival.".to_owned();
@@ -987,7 +1004,7 @@ pub(super) unsafe fn tick(image: usize, me: [u64; 2], s: &mut Rooms, now: u64) {
                 }
                 w.mode = Mode::Away;
                 w.off_since = None;
-                w.notice = Some(("You left your cruise ship. It waits where you left it.".to_owned(), now + 7000));
+                w.notice = Some(("You left your cruise ship. She waits where you left her.".to_owned(), now + 7000));
                 return;
             }
         }
@@ -1034,7 +1051,7 @@ pub(super) unsafe fn tick(image: usize, me: [u64; 2], s: &mut Rooms, now: u64) {
             let z = super::ray(image, [ASHORE[0], ASHORE[1], ASHORE[2] + 6.0], [ASHORE[0], ASHORE[1], -2.0], 1).map_or(ASHORE[2], |(_, e)| e[2] + 1.0);
             put(image, me, [ASHORE[0], ASHORE[1], z], ASHORE[3]);
             w.mode = Mode::Away;
-            w.notice = Some(("You are on the Dalton Island jetties. Your cruise ship waits where you left it.".to_owned(), now + 7000));
+            w.notice = Some(("You are on the Dalton Island jetties. Your cruise ship waits where you left her.".to_owned(), now + 7000));
             tracing::info!("cruise: the player put ashore; the ship waits at ({:.1} {:.1})", b[0], b[1]);
             return;
         }

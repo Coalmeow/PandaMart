@@ -403,6 +403,13 @@ struct Canvas {
     based: bool,
     /// How far text may shrink to fit before an ellipsis (a share).
     shrink: f32,
+    /// Some list row of this page has a photo: every list row keeps its
+    /// room and its height, so the names line up (one without a photo shows
+    /// no box, only the room).
+    indent: bool,
+    /// The rows drawn into: nothing above .0 or from .1 down (the page's
+    /// scrolled part, under the title and over the footer).
+    clip: (i32, i32),
 }
 
 impl Canvas {
@@ -428,7 +435,7 @@ impl Canvas {
             let bitmap = CreateDIBSection(Some(dc), &info, DIB_RGB_COLORS, &mut bits, None, 0).unwrap_or_default();
             let old = SelectObject(dc, bitmap.into());
             SetBkMode(dc, TRANSPARENT);
-            Canvas { dc, bitmap, old, bits: bits.cast(), w, h, u: w as f32 / UNITS, based: false, shrink: 0.78 }
+            Canvas { dc, bitmap, old, bits: bits.cast(), w, h, u: w as f32 / UNITS, based: false, shrink: 0.78, indent: false, clip: (0, h) }
         }
     }
 
@@ -448,7 +455,7 @@ impl Canvas {
 
     /// The BGRA bytes of pixel (x, y).
     fn at(&mut self, x: i32, y: i32) -> Option<&mut [u8]> {
-        if self.bits.is_null() || x < 0 || y < 0 || x >= self.w || y >= self.h {
+        if self.bits.is_null() || x < 0 || y < self.clip.0 || x >= self.w || y >= self.h || y >= self.clip.1 {
             return None;
         }
         let i = ((y * self.w + x) * 4) as usize;
@@ -474,6 +481,17 @@ impl Canvas {
     /// A rectangle with corners of radius `r` (pixels), smoothed.
     fn round_rect(&mut self, x0: i32, y0: i32, x1: i32, y1: i32, r: f32, rgb: u32) {
         let r = r.min((x1 - x0) as f32 / 2.0).min((y1 - y0) as f32 / 2.0).max(0.0);
+        // Square corners: every pixel whole. (The smoothing below gives a
+        // corner-less box only half its colour: run 1091, the green bars,
+        // the background and the notice box all at half strength.)
+        if r < 1.0 {
+            for y in y0.max(0)..y1.min(self.h) {
+                for x in x0.max(0)..x1.min(self.w) {
+                    self.blend(x, y, rgb, 1.0);
+                }
+            }
+            return;
+        }
         for y in y0.max(0)..y1.min(self.h) {
             for x in x0.max(0)..x1.min(self.w) {
                 let (fx, fy) = (x as f32 + 0.5, y as f32 + 0.5);
@@ -589,7 +607,9 @@ impl Canvas {
         unsafe {
             let old = SelectObject(self.dc, font.into());
             SetTextColor(self.dc, COLORREF(rgb_to_colorref(rgb)));
-            let _ = ExtTextOutW(self.dc, x, y, ETO_OPTIONS(0), None::<*const RECT>, PCWSTR(wide.as_ptr()), wide.len() as u32, None);
+            // (Cut at the scrolled part's edges.)
+            let cut = RECT { left: 0, top: self.clip.0, right: self.w, bottom: self.clip.1 };
+            let _ = ExtTextOutW(self.dc, x, y, ETO_CLIPPED, Some(&cut as *const RECT), PCWSTR(wide.as_ptr()), wide.len() as u32, None);
             SelectObject(self.dc, old);
             let _ = DeleteObject(font.into());
         }
@@ -604,7 +624,9 @@ impl Canvas {
                 let (fx, fy) = (x as f32 + 0.5, y as f32 + 0.5);
                 let cx = fx.clamp(x0 as f32 + r, x1 as f32 - r);
                 let cy = fy.clamp(y0 as f32 + r, y1 as f32 - r);
-                let cover = r - ((fx - cx).powi(2) + (fy - cy).powi(2)).sqrt() + 0.5;
+                // (Square corners: whole, as in `round_rect`; photos were drawn
+                // at half strength before, run 1091.)
+                let cover = if r < 1.0 { 1.0 } else { r - ((fx - cx).powi(2) + (fy - cy).powi(2)).sqrt() + 0.5 };
                 let p = img.pixels[((y - y0) as u32 * bw + (x - x0) as u32) as usize];
                 self.blend(x, y, u32::from(p[0]) << 16 | u32::from(p[1]) << 8 | u32::from(p[2]), cover);
             }
@@ -739,57 +761,104 @@ impl Canvas {
             self.hairline(0, w, top + row_h);
             y = top + row_h + self.px(4.0);
         }
-        // The photo: edge to edge, square corners. One that cannot be read
-        // takes no room (no empty photo box).
-        if let Some(path) = &page.picture {
-            let ph = (w as f32 * 0.5) as i32;
-            self.round_rect(0, y, w, y + ph, 0.0, BADGE);
-            if self.picture(path, 0, y, w, y + ph, 0.0) {
-                y += ph + self.px(10.0);
-            } else {
-                self.round_rect(0, y, w, y + ph, 0.0, BACKGROUND);
-            }
-        }
-        // The rows: heights, then the first shown so the chosen one is in view.
+        // Under the title the page scrolls as one: the photo (or the line
+        // saying there is none), the rows and the inside photo. It moves so
+        // the chosen row is in view with a little of the next one; what goes
+        // on past an edge fades there. (Run 1091: whole rows skipped hid a
+        // long text and the rows under the chosen button with no sign.)
+        let top = y;
+        // (A clear gap over the footer: run 1092, a faded row ran into it.)
+        let bottom = h - self.px(if page.footer.is_some() { 58.0 } else { 10.0 });
+        let room = bottom - top;
+        let ph = (w as f32 * 0.5) as i32;
+        let photo = page.picture.as_ref().filter(|p| scaled(p, w as u32, ph as u32).is_some());
+        let lead = if photo.is_some() {
+            ph + self.px(10.0)
+        } else if page.no_picture.is_some() {
+            ph + self.px(10.0)
+        } else {
+            0
+        };
+        self.indent = page.rows.iter().any(|r| r.kind == RowKind::Item && r.thumb.is_some());
         let heights: Vec<i32> = page.rows.iter().map(|r| self.row_height(r)).collect();
-        let bottom = h - self.px(if page.footer.is_some() { 50.0 } else { 10.0 });
-        let room = bottom - y;
-        let mut first = 0;
-        if let Some(chosen) = page.chosen.filter(|&c| c < page.rows.len()) {
-            // Scroll down until the chosen row (and a little after) fits.
-            loop {
-                let used: i32 = heights[first..=chosen].iter().sum();
-                let next = heights.get(chosen + 1).map_or(0, |v| v / 2);
-                if used + next <= room || first == chosen {
-                    break;
+        let rows_h: i32 = heights.iter().sum();
+        // The inside photo under the rows: in view when it fits, else when the
+        // last button is chosen (the page scrolls to its end).
+        let inside = page.picture2.as_ref().filter(|p| scaled(p, w as u32, ph as u32).is_some());
+        let last_button = page.rows.iter().rposition(|r| r.kind == RowKind::Button);
+        let content = lead + rows_h + inside.map_or(0, |_| self.px(8.0) + ph);
+        let mut off = 0;
+        if content > room {
+            if let Some(c) = page.chosen.filter(|&c| c < page.rows.len()) {
+                let row_top = lead + heights[..c].iter().sum::<i32>();
+                let after = heights.get(c + 1).map_or(0, |v| (v / 2).min(self.px(30.0)));
+                off = (row_top + heights[c] + after - room).clamp(0, content - room).min(row_top);
+                if inside.is_some() && Some(c) == last_button {
+                    off = content - room;
                 }
-                first += 1;
+                // A list starts at a whole row (no cut photo under the title,
+                // run 1092); a text may start part way.
+                let mut at = lead;
+                for (i, rh) in heights.iter().enumerate() {
+                    if off > at && off < at + rh {
+                        if page.rows[i].kind == RowKind::Item {
+                            off = (at + rh).min(row_top);
+                        }
+                        break;
+                    }
+                    at += rh;
+                }
             }
         }
+        self.clip = (top, bottom);
+        let mut y = top - off;
+        if let Some(path) = photo {
+            self.round_rect(0, y, w, y + ph, 0.0, BADGE);
+            self.picture(path, 0, y, w, y + ph, 0.0);
+        } else if let Some(none) = &page.no_picture {
+            // The photo's place, plain, saying there is none (the page keeps
+            // its siblings' shape).
+            self.round_rect(0, y, w, y + ph, 0.0, BADGE);
+            self.text(w / 2, y + ph / 2 - self.px(10.0), 15.0, 400, SERIF, DIM, none, w - 2 * margin, 1);
+        }
+        y += lead;
         let mut last_hair = None;
-        for (i, row) in page.rows.iter().enumerate().skip(first) {
+        for (i, row) in page.rows.iter().enumerate() {
             let rh = heights[i];
-            if y + rh > bottom {
-                break;
+            if y + rh > top && y < bottom {
+                self.row(row, page.chosen == Some(i), margin, y, w - margin, y + rh);
             }
-            self.row(row, page.chosen == Some(i), margin, y, w - margin, y + rh);
-            if matches!(row.kind, RowKind::Item | RowKind::State | RowKind::Bar) {
-                last_hair = Some(y + rh);
-            }
+            last_hair = matches!(row.kind, RowKind::Item | RowKind::State | RowKind::Bar).then_some(y + rh);
             y += rh;
         }
         // A closing hairline under the last row of a list or of facts.
         if let Some(yh) = last_hair.filter(|&yh| yh == y) {
             self.hairline(margin, w - margin, yh);
         }
-        // The second photo (a home's inside) under the rows, if there is room.
-        if let Some(path) = &page.picture2 {
-            let ph = (w as f32 * 0.5) as i32;
+        // The second photo (a home's inside) under the rows.
+        if let Some(path) = inside {
             let y0 = y + self.px(8.0);
-            if y0 + ph <= bottom && self.picture(path, 0, y0, w, y0 + ph, 0.0) {
+            if self.picture(path, 0, y0, w, y0 + ph, 0.0) {
                 self.text(margin, y0 + self.px(6.0), 12.0, 400, SANS, TEXT, "Inside", w / 2, 0);
             }
         }
+        // The fades: above when scrolled, below when more follows.
+        let fade = self.px(20.0).max(1);
+        if off > 0 {
+            for k in 0..fade {
+                for x in 0..w {
+                    self.blend(x, top + k, BACKGROUND, 1.0 - k as f32 / fade as f32);
+                }
+            }
+        }
+        if top - off + content > bottom {
+            for k in 0..fade {
+                for x in 0..w {
+                    self.blend(x, bottom - 1 - k, BACKGROUND, 1.0 - k as f32 / fade as f32);
+                }
+            }
+        }
+        self.clip = (0, h);
         if let Some(footer) = &page.footer {
             // Two lines at most, 14 units (at 12 it was hard to read on the
             // tilted phone, run 1089).
@@ -844,7 +913,7 @@ impl Canvas {
             RowKind::Button => self.px(50.0),
             RowKind::Bar => self.px(44.0),
             RowKind::State => self.px(32.0),
-            RowKind::Item if row.thumb.is_some() || row.detail.is_some() => self.px(56.0),
+            RowKind::Item if self.indent || row.thumb.is_some() || row.detail.is_some() => self.px(56.0),
             RowKind::Item => self.px(44.0),
         }
     }
@@ -968,6 +1037,8 @@ impl Canvas {
             self.round_rect(tx, ty, tx + side, ty + side, 0.0, BADGE);
             self.picture(path, tx, ty, tx + side, ty + side, 0.0);
             tx += side + self.px(12.0);
+        } else if self.indent {
+            tx += (y1 - y0) - 2 * self.px(7.0) + self.px(12.0);
         }
         let name_rgb = if row.disabled { DIM } else if chosen { TEXT } else { 0xd2d6dc };
         let two = row.detail.is_some();
@@ -1094,6 +1165,100 @@ mod tests {
         chunk(&mut png, b"IDAT", idat);
         chunk(&mut png, b"IEND", &[]);
         std::fs::write(path, png).unwrap();
+    }
+
+    /// `LARP_PHONE_PAGE_OUT=<folder>`: the private broker look's page kinds
+    /// (a long page scrolled, a page with no photo, a notice) drawn flat.
+    #[test]
+    fn broker_pages() {
+        let Some(out) = std::env::var_os("LARP_PHONE_PAGE_OUT") else { return };
+        let out = std::path::PathBuf::from(out);
+        let pictures = std::env::var_os("LARP_SHOP_PICTURES").map(std::path::PathBuf::from).unwrap_or_default();
+        let about = "A ship for the client who finds islands confining. A 300 m cruise ship with a captain. Choose a place on this page and he sails her there, or drive her yourself from the helm. When she is stopped you can walk her top deck. A few steps from the helm, hold Y to go below: the cabins, deck 4, the sun deck, the pool deck and the helipad. She waits in open water south of Fisher Island.";
+        let mut rows = vec![Row { detail: Some(about.into()), ..Row::of(RowKind::Note, None, "") }];
+        rows.push(Row { value: Some("Yours".into()), ..Row::of(RowKind::State, None, "Status") });
+        rows.push(Row::of(RowKind::Button, None, "Go aboard"));
+        for d in ["Sail south of Fisher Island", "Sail to the open sea", "Sail east of Fisher Island", "Sail to Dalton Island", "Sail to the Keys", "Sail to Port Vice City harbour"] {
+            rows.push(Row::of(RowKind::Button, None, d));
+        }
+        rows.push(Row { value: Some("$400,000".into()), ..Row::of(RowKind::Button, None, "Buy owner's terrace") });
+        let ship = Page {
+            title: "Cruise ship".into(),
+            back: true,
+            back_to: Some("Boats".into()),
+            kicker: Some("Listing 2 of 8 \u{b7} Boats".into()),
+            money: Some("$974,478,359".into()),
+            footer: Some("PandaMart Private Clients. Discretion is included in the price.".into()),
+            picture: Some(pictures.join("vehicles").join("207709b7.png")),
+            chosen: Some(2),
+            rows: rows.clone(),
+            ..Page::default()
+        };
+        for (name, chosen) in [("ship-top", 2), ("ship-mid", 5), ("ship-end", rows.len() - 1)] {
+            let px = draw(&Page { chosen: Some(chosen), ..ship.clone() }, 512, 1024);
+            write_png(&out.join(format!("broker-{name}.png")), 512, 1024, &px);
+        }
+        let sub = Page {
+            title: "Submersible".into(),
+            back: true,
+            back_to: Some("Boats".into()),
+            kicker: Some("Listing 7 of 8 \u{b7} Boats".into()),
+            money: Some("$974,478,359".into()),
+            footer: Some("PandaMart Private Clients. Discretion is included in the price.".into()),
+            no_picture: Some("No photograph on file.".into()),
+            chosen: Some(1),
+            rows: vec![
+                Row { detail: Some("The sea keeps no records. Neither do we. A boat. It parks in a free spot in one of your garages and shows in My Vehicles at once.".into()), ..Row::of(RowKind::Note, None, "") },
+                Row { value: Some("$5,250,000".into()), ..Row::of(RowKind::Button, None, "Buy") },
+            ],
+            notice: Some("Not enough money. You are $25,865,316 short.".into()),
+            notice_refused: true,
+            ..Page::default()
+        };
+        let px = draw(&sub, 512, 1024);
+        write_png(&out.join("broker-nophoto-refused.png"), 512, 1024, &px);
+        // A tab with one group: its photo and the tab's line.
+        let tab = Page {
+            title: "PandaMart".into(),
+            title_mark: true,
+            back: true,
+            back_to: Some("Phone".into()),
+            kicker: Some("Private Clients".into()),
+            money: Some("$976,846,268".into()),
+            footer: Some("PandaMart Private Clients. Discretion is included in the price.".into()),
+            tabs: ["Vehicles", "Homes", "Businesses", "Drugs", "Bribes", "Guards"].iter().map(|s| s.to_string()).collect(),
+            tab: 2,
+            picture: Some(pictures.join("buildings").join("5c9c70e7.png")),
+            chosen: Some(0),
+            rows: vec![
+                Row { detail: Some("7 listed. Every one of them legitimate.".into()), more: true, thumb: Some(pictures.join("buildings").join("5c9c70e7.png")), ..Row::item(None, "Businesses") },
+                Row { detail: Some("Premises with steady takings. Hold Y at the door of one you own to collect them. Owning one opens the Drugs tab.".into()), ..Row::of(RowKind::Note, None, "") },
+            ],
+            ..Page::default()
+        };
+        let px = draw(&tab, 512, 1024);
+        write_png(&out.join("broker-tab-one-group.png"), 512, 1024, &px);
+        // A home with its inside photo, the last button chosen.
+        let home = Page {
+            title: "Watson Bay House".into(),
+            back: true,
+            back_to: Some("Homes".into()),
+            kicker: Some("Listing 9 of 9 \u{b7} Homes".into()),
+            money: Some("$976,846,268".into()),
+            footer: Some("PandaMart Private Clients. Discretion is included in the price.".into()),
+            picture: Some(pictures.join("buildings").join("85e736e9.png")),
+            picture2: Some(pictures.join("buildings").join("85e736e9-inside.png")),
+            chosen: Some(3),
+            rows: vec![
+                Row { detail: Some("A quiet street. It stays quiet. A home with its own map blip. Hold Y at its door to go in. This home is yours.".into()), ..Row::of(RowKind::Note, None, "") },
+                Row { value: Some("Unavailable for comment".into()), ..Row::of(RowKind::State, None, "Previous owner") },
+                Row::of(RowKind::Button, None, "Make it your main home"),
+                Row { value: Some("2 of 3 installed".into()), ..Row::of(RowKind::Button, None, "Customize") },
+            ],
+            ..Page::default()
+        };
+        let px = draw(&home, 512, 1024);
+        write_png(&out.join("broker-home-inside.png"), 512, 1024, &px);
     }
 
     /// `LARP_PHONE_PAGE_OUT=<folder>`: sample pages drawn to PNG files.

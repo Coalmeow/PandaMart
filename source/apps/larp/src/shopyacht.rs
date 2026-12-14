@@ -95,7 +95,7 @@ pub(crate) const YACHTS: [Yacht; 2] = [
         key: 0xd7be_a08e,
         name: "Yakuruna yacht",
         price: crate::shopconfig::K::YACHT_YAKURUNA,
-        about: "A motor yacht, 28 m long, with decks you can walk on. Request it in My Vehicles: it waits at the nearest berth, and you with it. A crew and deck furniture can be bought from this page.",
+        about: "A motor yacht, 28 m long, with decks you can walk on. Open My Vehicles on the phone and choose Request: it waits at the nearest berth, and you with it. Once it is yours, a crew and deck furniture can be bought from this page.",
         // The designer's posts (design\yacht-decks.txt, on run 653's deck maps):
         // the foredeck, the cockpit's aft end, the aft deck's port side.
         spots: [[11.6, 0.0, 2.97, 180.0], [-7.5, 0.0, 3.12, 0.0], [-7.8, -1.75, 3.12, 270.0]],
@@ -106,7 +106,7 @@ pub(crate) const YACHTS: [Yacht; 2] = [
         key: 0x20be_ddd0,
         name: "Dibnah yacht",
         price: crate::shopconfig::K::YACHT_DIBNAH,
-        about: "A motor yacht, 26 m long, with a flybridge and decks you can walk on. Request it in My Vehicles: it waits at the nearest berth, and you with it. A crew and deck furniture can be bought from this page.",
+        about: "A motor yacht, 26 m long, with a flybridge and decks you can walk on. Open My Vehicles on the phone and choose Request: it waits at the nearest berth, and you with it. Once it is yours, a crew and deck furniture can be bought from this page.",
         // The designer's posts: the foredeck, the after deck, the swim platform.
         spots: [[10.25, 0.0, 2.77, 180.0], [-7.4, 1.25, 2.42, 180.0], [-11.75, 0.0, 1.52, 180.0]],
         board: [-6.4, -0.5, 2.5],
@@ -172,6 +172,16 @@ const CREW_PAGE: u32 = 0xff;
 
 pub(crate) fn is_ours(key: u32) -> bool {
     key & KEY_MASK == KEY_BASE
+}
+
+/// A yacht's Crew page row (not a role on it).
+pub(crate) fn is_crew_page(key: u32) -> bool {
+    is_ours(key) && key & 0xff == CREW_PAGE
+}
+
+/// A yacht's Deck page row (not a pack on it).
+pub(crate) fn is_deck_page(key: u32) -> bool {
+    is_ours(key) && key & 0xff == DECK_PAGE
 }
 
 /// Rows the game's text must not rename (shopnames.rs): the yachts and their
